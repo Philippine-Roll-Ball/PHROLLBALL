@@ -57,6 +57,16 @@ builder.Services.AddRateLimiter(options =>
         opt.Window = TimeSpan.FromMinutes(1);
         opt.QueueLimit = 0;
     });
+    options.AddPolicy("PublicWriteLimit", httpContext =>
+    {
+        var partitionKey = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        });
+    });
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 
@@ -106,9 +116,12 @@ builder.Services.AddSingleton<StorageClient>(provider => StorageClient.Create(cr
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuthenticationService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<ContentLookupService>();
+builder.Services.AddScoped<PublicStatisticsService>();
 builder.Services.AddScoped<IApplicantIdentityResolver, ApplicantIdentityResolver>();
 builder.Services.AddScoped<ApplicationPayloadService>();
 builder.Services.AddSingleton<IApplicationDocumentStorage, GoogleCloudApplicationDocumentStorage>();
+builder.Services.AddSingleton<IGalleryImageStorage, AzureBlobGalleryImageStorage>();
 builder.Services.AddScoped<IPlayerNumberGenerator, SqlServerPlayerNumberGenerator>();
 builder.Services.AddSingleton<IFirebaseTokenVerifier, FirebaseTokenVerifier>();
 
