@@ -1,31 +1,47 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
+using System.Threading.RateLimiting;
 using FirebaseAdmin;
 using Google;
-using System.Threading.RateLimiting;
 using Google.Apis.Auth.OAuth2;
 using Google.Cloud.Firestore;
 using Google.Cloud.Storage.V1;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using server.Data;
 using server.Services;
-using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
+static string RequireSetting(IConfiguration configuration, string key)
+{
+    var value = configuration[key];
+    if (string.IsNullOrWhiteSpace(value))
+    {
+        throw new InvalidOperationException(
+            $"Missing required configuration setting '{key}'. " +
+            "Configure it through environment variables, user secrets, or a secret manager.");
+    }
 
-string? firebaseJson = builder.Configuration["Firebase:AdminKeyPath"];
-// Environment.SetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS", firebaseJson);
+    return value;
+}
+
+var connectionString = RequireSetting(builder.Configuration, "ConnectionStrings:DefaultConnection");
+var jwtKey = RequireSetting(builder.Configuration, "Jwt:Key");
+var jwtIssuer = RequireSetting(builder.Configuration, "Jwt:Issuer");
+var jwtAudience = RequireSetting(builder.Configuration, "Jwt:Audience");
+var firebaseAdminKey = RequireSetting(builder.Configuration, "Firebase:AdminKeyPath");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
+        connectionString,
         sqlServerOptions =>
         {
             sqlServerOptions.EnableRetryOnFailure(
-                maxRetryCount: 5, 
+                maxRetryCount: 5,
                 maxRetryDelay: TimeSpan.FromSeconds(10),
                 errorNumbersToAdd: null);
             sqlServerOptions.CommandTimeout(60);
@@ -43,22 +59,11 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 
+GoogleCredential credential = firebaseAdminKey.TrimStart().StartsWith("{")
+    ? GoogleCredential.FromJson(firebaseAdminKey)
+    : GoogleCredential.FromFile(firebaseAdminKey);
 
-
-GoogleCredential credential;
-
-if(!string.IsNullOrEmpty(firebaseJson) && firebaseJson.Trim().StartsWith("{"))
-{
-    credential = GoogleCredential.FromJson(firebaseJson);
-}
-else 
-{
-    // Fallback for local development if you are using a path to a file
-    string? credentialPath = builder.Configuration["Firebase:AdminKeyPath"];
-    credential = GoogleCredential.FromFile(credentialPath);
-}
-
-if(FirebaseApp.DefaultInstance == null)
+if (FirebaseApp.DefaultInstance == null)
 {
     var firebaseApp = FirebaseApp.Create(new AppOptions
     {
@@ -73,6 +78,17 @@ else
 }
 
 var firebaseProjectId = builder.Configuration["Firebase:ProjectId"];
+if (string.IsNullOrWhiteSpace(firebaseProjectId) &&
+    credential.UnderlyingCredential is ServiceAccountCredential serviceAccountCredential)
+{
+    firebaseProjectId = serviceAccountCredential.ProjectId;
+}
+
+if (string.IsNullOrWhiteSpace(firebaseProjectId))
+{
+    throw new InvalidOperationException(
+        "Missing Firebase project ID. Configure 'Firebase:ProjectId' through environment variables, user secrets, or a secret manager.");
+}
 
 builder.Services.AddSingleton<FirestoreDb>(provider =>
 {
@@ -84,14 +100,10 @@ builder.Services.AddSingleton<FirestoreDb>(provider =>
     return firestoreBuilder.Build();
 });
 
-builder.Services.AddSingleton<StorageClient>(provider =>
-{
-    return StorageClient.Create(credential);
-});
+builder.Services.AddSingleton<StorageClient>(provider => StorageClient.Create(credential));
 
-
-
-    builder.Services.AddScoped<AuthenticationService>();
+builder.Services.AddScoped<AuthenticationService>();
+builder.Services.AddSingleton<IFirebaseTokenVerifier, FirebaseTokenVerifier>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -100,35 +112,30 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"])),
-
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
 
             ValidateIssuer = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidIssuer = jwtIssuer,
 
             ValidateAudience = true,
-            ValidAudience = builder.Configuration["Jwt:Audience"],
+            ValidAudience = jwtAudience,
 
             ValidateLifetime = true,
             RoleClaimType = ClaimTypes.Role
-
         };
     });
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-//check if the environment is development, if so, allow CORS for localhost:8080 (where the React app is running)
-
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("PrbfPolicy", policy =>
     {
         policy.WithOrigins(
-                "http://localhost:8080",      // Local Development
-                "http://localhost:5173",      // Standard Vite Port (just in case)
-                "https://phrollball.vercel.app" // Production Frontend
-              )
+                "http://localhost:8080",
+                "http://localhost:5173",
+                "https://phrollball.vercel.app")
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
@@ -139,12 +146,8 @@ builder.Services.AddControllers();
 
 var app = builder.Build();
 
-    app.UseSwagger();
-    app.UseSwaggerUI();
-
-
-
-//app.UseHttpsRedirection();
+app.UseSwagger();
+app.UseSwaggerUI();
 
 app.UseCors("PrbfPolicy");
 
@@ -153,14 +156,27 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
-app.MapGet("/health", async (HttpRequest request, IConfiguration configuration) =>
+app.MapGet("/health", (HttpRequest request, IConfiguration configuration) =>
 {
     var secret = configuration["PING_SECRET"];
-
     var header = request.Headers["X-Ping-Secret"].FirstOrDefault();
-    if (header != secret) return Results.Unauthorized();
+
+    if (string.IsNullOrWhiteSpace(secret) || string.IsNullOrEmpty(header))
+    {
+        return Results.Unauthorized();
+    }
+
+    var headerBytes = Encoding.UTF8.GetBytes(header);
+    var secretBytes = Encoding.UTF8.GetBytes(secret);
+    if (headerBytes.Length != secretBytes.Length ||
+        !CryptographicOperations.FixedTimeEquals(headerBytes, secretBytes))
+    {
+        return Results.Unauthorized();
+    }
 
     return Results.Ok(new { status = "Healthy", timestamp = DateTime.UtcNow });
-
 }).RequireRateLimiting("HealthCheckLimit");
+
 app.Run();
+
+public partial class Program { }
