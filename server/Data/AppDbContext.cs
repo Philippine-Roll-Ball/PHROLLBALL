@@ -13,7 +13,9 @@ namespace server.Data
         // Replaced Admins, Players, and Coaches with a single Users table.
         public DbSet<User> Users { get; set; }
 
-        public DbSet<Admin> Admins { get; set; }
+        // Admin is a TPH subtype of User (Role = "Admin"). The legacy separate
+        // Admins table was removed in migration 20260405114226_Added-Admin-Role-Discriminator.
+        // Use _context.Users.OfType<Admin>() to query administrators.
 
         // 2. UNCHANGED DBSETS
         public DbSet<Match> Matches { get; set; }
