@@ -129,9 +129,6 @@ namespace server.controllers
         [HttpPost("register")]
         public async Task<IActionResult> QrRegister([FromBody] QrCode qrCodeRequest)
         {
-            Console.WriteLine($"Connected Successfully {qrCodeRequest.EntityType} {qrCodeRequest.CreatedByEmail} {qrCodeRequest.Data} {qrCodeRequest.SecurityToken}");
-
-
             /** Validate QR Code data if it exists in the databbase, 
              if so, return error that it exists already, otherwise, 
             register the incoming qrCodeRequest data 
