@@ -1,118 +1,152 @@
-using System;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using server.Data;
+using server.DTOs;
 
 [ApiController]
 [Route("api/[controller]")]
-public class NewsController
-(
-    AppDbContext _context
-) : ControllerBase
+public class NewsController : ControllerBase
 {
+    private readonly AppDbContext _context;
+    private readonly ILogger<NewsController> _logger;
+
+    public NewsController(AppDbContext context, ILogger<NewsController> logger)
+    {
+        _context = context;
+        _logger = logger;
+    }
 
     [HttpGet]
     public async Task<IActionResult> GetNews()
     {
         try
         {
-            var result = await _context.News.ToListAsync();
+            var result = await _context.News.AsNoTracking().ToListAsync();
             return Ok(new { result });
         }
         catch (Exception ex)
         {
-            return BadRequest(new { Error = $"An Error Occured... Please Try again later... {ex.Message}" });
+            _logger.LogError(ex, "Failed to load news.");
+            return StatusCode(500, new { Error = "An error occurred while loading news." });
         }
     }
+
     [HttpGet("{id}")]
     public async Task<IActionResult> GetNewsById(int id)
     {
         try
         {
-            var result = await _context.News.FindAsync(id);
+            var result = await _context.News.AsNoTracking().FirstOrDefaultAsync(n => n.Id == id);
             if (result == null) return NotFound(new { Message = "News is not found" });
 
-            return Ok(new { Message = $"Fetched news wih id {id}", result });
+            return Ok(new { Message = $"Fetched news with id {id}", result });
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"An error ocured. See error details: {ex.Message}");
-            return BadRequest(new { Error = "An error occured try again later..." });
+            _logger.LogError(ex, "Failed to load news item {Id}.", id);
+            return StatusCode(500, new { Error = "An error occurred while loading the news item." });
         }
     }
+
+    [Authorize(Roles = "Admin")]
     [HttpPost("create")]
-    public async Task<IActionResult> CreateNews([FromBody] News newsRequest)
+    public async Task<IActionResult> CreateNews([FromBody] NewsRequestDto newsRequest)
     {
         try
         {
+            var headline = newsRequest.Headline.Trim();
+            var body = newsRequest.Body.Trim();
+
+            if (string.IsNullOrWhiteSpace(headline) || string.IsNullOrWhiteSpace(body))
+            {
+                return BadRequest(new { Error = "Headline and Body are required." });
+            }
+
             var existing = await _context.News
-                .FirstOrDefaultAsync(n => n.Headline == newsRequest.Headline);
-            if (existing is not null) return BadRequest(new { Error = "A news already exists. try again later" });
+                .FirstOrDefaultAsync(n => n.Headline == headline);
+            if (existing is not null)
+            {
+                return BadRequest(new { Error = "A news item with this headline already exists." });
+            }
 
-            var result = await _context.News.AddAsync(newsRequest);
+            var now = DateTime.UtcNow;
+            var news = new News
+            {
+                Headline = headline,
+                Body = body,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+
+            await _context.News.AddAsync(news);
             await _context.SaveChangesAsync();
 
-            return Ok(new { Message = "Message created successfully..." });
+            return Ok(new { Message = "News created successfully." });
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"An error occured when executing query... Please see the details: {ex.Message}");
-            return StatusCode(500, new { Error ="Something went wrong while creating the news"});
+            _logger.LogError(ex, "Failed to create news.");
+            return StatusCode(500, new { Error = "Something went wrong while creating the news" });
         }
     }
+
+    [Authorize(Roles = "Admin")]
     [HttpPatch("update/{id}")]
-    public async Task<IActionResult> UpdateNews([FromBody] News newsRequest, int id)
+    public async Task<IActionResult> UpdateNews(int id, [FromBody] NewsRequestDto newsRequest)
     {
         try
         {
-            var existing = await _context.News.FindAsync(newsRequest.Id);
-            if (existing == null) return NotFound(new { Message = "News cannot be found... Try again later..." });
+            var existing = await _context.News.FindAsync(id);
+            if (existing == null)
+            {
+                return NotFound(new { Message = "News cannot be found." });
+            }
 
-            existing.Headline = newsRequest.Headline;
-            existing.Body = newsRequest.Body;
-            existing.UpdatedAt = newsRequest.UpdatedAt;
+            var headline = newsRequest.Headline.Trim();
+            var body = newsRequest.Body.Trim();
+
+            if (string.IsNullOrWhiteSpace(headline) || string.IsNullOrWhiteSpace(body))
+            {
+                return BadRequest(new { Error = "Headline and Body are required." });
+            }
+
+            existing.Headline = headline;
+            existing.Body = body;
+            existing.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
 
-            return Ok(new
-            {
-                Message = "Update on News has been successul!"
-            });
+            return Ok(new { Message = "Update on News has been successful!" });
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"An Error occured while updating news... please see the details {ex.Message}");
-            return BadRequest(new
-            {
-                Message = "An Error occured while updating news... Try again later..."
-            });
+            _logger.LogError(ex, "Failed to update news item {Id}.", id);
+            return StatusCode(500, new { Message = "An error occurred while updating news." });
         }
     }
+
+    [Authorize(Roles = "Admin")]
     [HttpDelete("delete/{id}")]
     public async Task<IActionResult> DeleteNews(int id)
     {
         try
         {
-            var existing = _context.News.FindAsync(id);
-            if (existing == null) return NotFound(new
+            var existing = await _context.News.FindAsync(id);
+            if (existing == null)
             {
-                Message = "News Cannot be found..."
-            });
-            var result = _context.Remove(existing);
+                return NotFound(new { Message = "News cannot be found." });
+            }
+
+            _context.News.Remove(existing);
             await _context.SaveChangesAsync();
 
-            return Ok(new
-            {
-                Message = "Deletion successful!"
-            });
+            return Ok(new { Message = "Deletion successful!" });
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"An Error occured while updating news... please see the details {ex.Message}");
-            return BadRequest(new
-            {
-                Message = "An Error occured while deleting news... Try again later..."
-            });
+            _logger.LogError(ex, "Failed to delete news item {Id}.", id);
+            return StatusCode(500, new { Message = "An error occurred while deleting news." });
         }
     }
 }
