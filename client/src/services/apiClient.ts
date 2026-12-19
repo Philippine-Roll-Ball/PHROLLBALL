@@ -25,7 +25,11 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response?.status === 401) {
+        const requestUrl = String(error.config?.url ?? "");
+        const isAuthRequest =
+            requestUrl.includes("api/auth/login") || requestUrl.includes("api/user/register");
+
+        if (error.response?.status === 401 && !isAuthRequest) {
             console.error("Session Expired. Please Login Again.");
 
             localStorage.removeItem("jwtToken");
