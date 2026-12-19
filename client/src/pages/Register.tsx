@@ -1,19 +1,60 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import axios from "axios";
 import { Button } from "@/components/ui/button";
 import { User } from "@/types/user";
 import { AddressStep } from "@/components/AddressStep";
 import { PersonalDetailsStep  } from "@/components/PersonalDetailsStep";
 import { RoleStep } from "@/components/RoleStep";
 import { AccountCredentialsStep } from "@/components/AccountCredentialsStep";
-import { usePlayer, useLogin } from "@/hook/utilizeUser";;
-// import { usePlayer } from "@/hook/usePlayer";
-// import { useAuth } from "@/hook/useAuth";
-// import { registerUser } from "@/services/apiService"; 
+import { usePlayer, useLogin } from "@/hook/utilizeUser";
+import { useAuth } from "@/hook/useAuth";
+
+function getRegistrationErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const data: unknown = error.response?.data;
+
+    if (typeof data === "string" && data.trim()) {
+      return data.trim();
+    }
+
+    if (data && typeof data === "object") {
+      const payload = data as {
+        message?: unknown;
+        Message?: unknown;
+        title?: unknown;
+        errors?: Record<string, unknown>;
+      };
+      const directMessage = payload.message ?? payload.Message ?? payload.title;
+      if (typeof directMessage === "string" && directMessage.trim()) {
+        return directMessage.trim();
+      }
+
+      if (payload.errors && typeof payload.errors === "object") {
+        const firstError = Object.values(payload.errors)
+          .flat()
+          .find((value): value is string => typeof value === "string" && value.trim().length > 0);
+        if (firstError) {
+          return firstError.trim();
+        }
+      }
+    }
+
+    if (error.message) {
+      return error.message;
+    }
+  } else if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return "An error occurred during registration. Please try again.";
+}
 
 export default function Register() {
   const [step, setStep] = useState(1);
-  
+  const navigate = useNavigate();
+  const { setAuthSession } = useAuth();
+
   const [error, setError] = useState<string | null>(null);
 
   const [showPassword, setShowPassword] = useState(false);
@@ -71,29 +112,26 @@ export default function Register() {
       return;
     }
     try {
-      // Replace with actual API Call
       const {
         region, province, city, barangay, ...rest
       } = formData;
 
-      const fullAddress = [barangay, city, province, region].filter(Boolean).join(", ");  
-      const payload = {...rest, Address: fullAddress };
-      
-      // Upon successful registration call the login service and issue a token to the user that will be check by the server
-     
-      await registerPlayerAsync(payload as User);
-      console.log("Registered successfully!", payload);
+      const fullAddress = [barangay, city, province, region].filter(Boolean).join(", ");
+      const payload = { ...rest, Address: fullAddress } as User;
 
-      
-      await loginUser(payload.email, payload.password);
-      //NEED TO UNCOMMENT THIS IF AUTHENTICATION IS IMPLEMENTED
-      //window.location.href("/home")
+      await registerPlayerAsync(payload);
 
-      // Redirect after success
-      // window.location.href = "/admin";
+      const loginResult = await loginUser(payload.email, payload.password ?? "");
+      if (!loginResult?.customToken) {
+        setError("Registration succeeded, but automatic login failed. Please log in manually.");
+        return;
+      }
+
+      setAuthSession(loginResult.customToken, loginResult.userRole);
+      navigate(loginResult.userRole === "Admin" ? "/admin" : "/", { replace: true });
     } catch (err) {
       console.error("Registration failed", err);
-      setError("An error occurred during registration. Please try again.");
+      setError(getRegistrationErrorMessage(err));
     } 
   };
 
