@@ -8,6 +8,7 @@ using Google.Apis.Auth.OAuth2;
 using Google.Cloud.Firestore;
 using Google.Cloud.Storage.V1;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -102,7 +103,13 @@ builder.Services.AddSingleton<FirestoreDb>(provider =>
 
 builder.Services.AddSingleton<StorageClient>(provider => StorageClient.Create(credential));
 
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuthenticationService>();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<IApplicantIdentityResolver, ApplicantIdentityResolver>();
+builder.Services.AddScoped<ApplicationPayloadService>();
+builder.Services.AddSingleton<IApplicationDocumentStorage, GoogleCloudApplicationDocumentStorage>();
+builder.Services.AddScoped<IPlayerNumberGenerator, SqlServerPlayerNumberGenerator>();
 builder.Services.AddSingleton<IFirebaseTokenVerifier, FirebaseTokenVerifier>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -135,7 +142,8 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(
                 "http://localhost:8080",
                 "http://localhost:5173",
-                "https://phrollball.vercel.app")
+                "https://phrollball.vercel.app",
+                "https://philippinerollballassociation.com")
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
