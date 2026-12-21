@@ -51,7 +51,7 @@ namespace server.DTOs
         public string? Occupation { get; set; }
 
         [Required]
-        [MaxLength(10)]
+        [MaxLength(20)]
         public string? Role { get; set; }
     }
 
@@ -113,7 +113,7 @@ namespace server.DTOs
         public string? Occupation { get; set; }
 
         [Required]
-        [MaxLength(10)]
+        [MaxLength(20)]
         public string? Role { get; set; }
 
 
