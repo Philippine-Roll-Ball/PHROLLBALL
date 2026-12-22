@@ -10,15 +10,17 @@ interface Props {
  export const PersonalDetailsStep = ({ formData, onChange, setFormData }: Props) => {
     const { handleBirthDateChange } = usePersonalDetails(setFormData);
 
-    return ( 
+    return (
         <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
               <h2 className="text-lg font-semibold border-b pb-2">Step 1: Personal Details</h2>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm font-medium">First Name</label>
+                  <label htmlFor="reg-first-name" className="text-sm font-medium">First Name</label>
                   <input
+                    id="reg-first-name"
                     type="text"
                     name="firstName"
+                    autoComplete="given-name"
                     required
                     value={formData.firstName}
                     onChange={onChange}
@@ -27,10 +29,12 @@ interface Props {
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-medium">Middle Name</label>
+                  <label htmlFor="reg-middle-name" className="text-sm font-medium">Middle Name</label>
                   <input
+                    id="reg-middle-name"
                     type="text"
                     name="middleName"
+                    autoComplete="additional-name"
                     required
                     value={formData.middleName}
                     onChange={onChange}
@@ -40,10 +44,12 @@ interface Props {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium">Last Name</label>
+                  <label htmlFor="reg-last-name" className="text-sm font-medium">Last Name</label>
                   <input
+                    id="reg-last-name"
                     type="text"
                     name="lastName"
+                    autoComplete="family-name"
                     required
                     value={formData.lastName}
                     onChange={onChange}
@@ -52,10 +58,12 @@ interface Props {
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-medium">Birthdate</label>
+                  <label htmlFor="reg-birth-date" className="text-sm font-medium">Birthdate</label>
                   <input
+                    id="reg-birth-date"
                     type="date"
                     name="birthDate"
+                    autoComplete="bday"
                     required
                     value={formData.birthDate}
                     onChange={handleBirthDateChange}
@@ -64,8 +72,9 @@ interface Props {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium">Age</label>
+                  <label htmlFor="reg-age" className="text-sm font-medium">Age</label>
                   <input
+                    id="reg-age"
                     type="number"
                     name="age"
                     value={formData.age}
@@ -75,8 +84,9 @@ interface Props {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium">Nationality</label>
+                  <label htmlFor="reg-nationality" className="text-sm font-medium">Nationality</label>
                   <input
+                    id="reg-nationality"
                     type="text"
                     name="nationality"
                     required
@@ -87,8 +97,9 @@ interface Props {
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-medium">Sex</label>
+                  <label htmlFor="reg-sex" className="text-sm font-medium">Sex</label>
                   <select
+                    id="reg-sex"
                     name="sex"
                     required
                     value={formData.sex}
@@ -101,8 +112,9 @@ interface Props {
                   </select>
                 </div>
                 <div>
-                  <label className="text-sm font-medium">Educational Attainment</label>
+                  <label htmlFor="reg-education" className="text-sm font-medium">Educational Attainment</label>
                   <select
+                    id="reg-education"
                     name="educationalAttainment"
                     required
                     value={formData.educationalAttainment}
