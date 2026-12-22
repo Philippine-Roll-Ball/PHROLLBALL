@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Identity.Data;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using server.Data;
@@ -20,6 +21,7 @@ namespace server.controllers
 
         
 
+        [Authorize(Roles = "Admin")]
         [HttpPost("register-bulk")]
         public async Task<IActionResult> QrRegisterBulk([FromBody] QrCodeBulkRequest request)
         {
@@ -123,6 +125,7 @@ namespace server.controllers
                 results
             });
         }
+        [Authorize(Roles = "Admin")]
         [HttpPost("register")]
         public async Task<IActionResult> QrRegister([FromBody] QrCode qrCodeRequest)
         {
