@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { User } from "@/types/user";
 import { AddressStep } from "@/components/AddressStep";
@@ -103,7 +104,7 @@ export default function Register() {
         <div className="text-center mb-2">
           <h1 className="font-display text-4xl">Be a Member</h1>
           <p className="text-md text-muted-foreground mt-2">
-            Join the Roll Ball Federation and be part of our growing community!
+            Join the Philippine Roll Ball Association and be part of our growing community!
           </p>
         </div>
 
@@ -129,7 +130,10 @@ export default function Register() {
         </div>
 
         {error && (
-          <div className="bg-destructive/10 text-destructive text-sm p-3 rounded-md mb-4 text-center">
+          <div
+            role="alert"
+            className="bg-destructive/10 text-destructive text-sm p-3 rounded-md mb-4 text-center"
+          >
             {error}
           </div>
         )}
@@ -152,7 +156,10 @@ export default function Register() {
         </form>
 
         <p className="text-xs text-muted-foreground text-center mt-6">
-          Already have an Account? <a href="/login" className="text-primary underline hover:text-primary/90">Login here</a>
+          Already have an Account?{" "}
+          <Link to="/login" className="text-primary underline hover:text-primary/90">
+            Login here
+          </Link>
         </p>
       </div>
     </div>
