@@ -1,36 +1,36 @@
 import { Timer, Users2, Goal, Zap } from "lucide-react";
 
-
 const features = [
-    {
-      icon: Timer,
-      stat: "30",
-      label: "Minutes",
-      description: "Three periods of 10 minutes",
-    },
-    {
-      icon: Users2,
-      stat: "6",
-      label: "Players",
-      description: "Per team on the court",
-    },
-    {
-      icon: Goal,
-      stat: "Goal",
-      label: "Based",
-      description: "Score into opponent's goal",
-    },
-    {
-      icon: Zap,
-      stat: "Quad",
-      label: "Skates",
-      description: "Speed and agility on wheels",
-    },
-  ];
+  {
+    icon: Timer,
+    stat: "30",
+    label: "Minutes",
+    description: "Three periods of 10 minutes",
+  },
+  {
+    icon: Users2,
+    stat: "6",
+    label: "Players",
+    description: "Per team on the court at a time",
+  },
+  {
+    icon: Goal,
+    stat: "Goal",
+    label: "Based",
+    description: "Score into the opponent's goal",
+  },
+  {
+    icon: Zap,
+    stat: "Quad",
+    label: "Skates",
+    description: "Speed and agility on wheels",
+  },
+];
 
 export function AboutSection() {
   return (
-    <section id="rollball" className="py-24 md:py-32 bg-muted/30">
+    <section id="about" className="scroll-mt-16 md:scroll-mt-20 py-24 md:py-32 bg-muted/30">
+      <span id="rollball" className="sr-only" aria-hidden="true" />
       <div className="container mx-auto px-6 lg:px-12">
         <div className="grid lg:grid-cols-2 gap-16 items-center">
           {/* Left Column - Content */}
@@ -63,7 +63,7 @@ export function AboutSection() {
                 className="bg-card border border-border rounded-2xl p-6 group hover:border-primary/30 transition-all duration-300"
               >
                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mb-4 group-hover:bg-primary/20 transition-colors">
-                  <feature.icon className="w-5 h-5 text-primary" />
+                  <feature.icon className="w-5 h-5 text-primary" aria-hidden="true" />
                 </div>
                 <div className="font-display text-3xl text-foreground mb-1">
                   {feature.stat}
@@ -91,7 +91,8 @@ export function AboutSection() {
           </div>
           <div className="text-center">
             <div className="font-display text-3xl text-accent-foreground">12</div>
-            <div className="text-muted-foreground text-sm">Players Per Team</div>
+            <div className="text-muted-foreground text-sm">Player Roster Size</div>
+            <div className="text-muted-foreground text-xs mt-0.5">6 on court at a time</div>
           </div>
           <div className="text-center">
             <div className="font-display text-3xl text-primary">IRBF</div>
@@ -101,6 +102,4 @@ export function AboutSection() {
       </div>
     </section>
   );
-};
-
-
+}
