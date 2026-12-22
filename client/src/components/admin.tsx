@@ -1,18 +1,14 @@
+import { useEffect } from "react";
 import { useAuth } from "@/hook/useAuth";
 import {
   LayoutDashboard,
-  Calendar,
   Users,
-  Settings,
-  Newspaper,
   QrCode,
   Image,
   LogOut,
   X,
 } from "lucide-react";
-
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 const sidebarItems = [
   {
@@ -28,12 +24,6 @@ const sidebarItems = [
     path: "/admin/members",
   },
   {
-    icon: Calendar,
-    label: "Events",
-    key: "events",
-    path: "/admin/events",
-  },
-  {
     icon: QrCode,
     label: "Generate QR",
     key: "generate-qr",
@@ -45,89 +35,124 @@ const sidebarItems = [
     key: "gallery",
     path: "/admin/gallery",
   },
-  {
-    icon: Newspaper,
-    label: "News",
-    key: "news",
-    path: "/admin/news",
-  },
-  {
-    icon: Settings,
-    label: "Settings",
-    key: "settings",
-    path: "/admin/settings",
-  },
 ];
 
-export default function Admin() {
+type AdminSidebarProps = {
+  open: boolean;
+  onClose: () => void;
+};
+
+export default function AdminSidebar({ open, onClose }: AdminSidebarProps) {
   const { signOut } = useAuth();
-  const [activeTab, setActiveTab] = useState("dashboard");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/login", { replace: true });
+  };
+
+  // Keep keyboard focus inside the open off-canvas sidebar.
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const sidebar = document.getElementById("admin-sidebar");
+      if (!sidebar) return;
+      const focusable = Array.from(
+        sidebar.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
+      );
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
+
+  const isActive = (path: string) =>
+    path === "/admin"
+      ? location.pathname === "/admin"
+      : location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   return (
-    <div className="min-h-screen bg-muted/30 flex">
-
+    <>
       {/* SIDEBAR */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 gradient-dark text-primary-foreground transform transition-transform lg:translate-x-0 lg:static ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        id="admin-sidebar"
+        aria-label="Admin navigation"
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col gradient-dark text-primary-foreground lg:sticky lg:top-0 lg:translate-x-0 ${
+          open ? "visible translate-x-0" : "invisible -translate-x-full lg:visible"
         }`}
       >
         <div className="flex items-center justify-between p-6 border-b border-primary-foreground/10">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full gradient-gold flex items-center justify-center">
-              <span className="font-bold">PR</span>
+              <span className="font-bold text-accent-foreground">PR</span>
             </div>
             <span className="font-display text-xl">Admin</span>
           </div>
 
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden">
-            <X className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={onClose}
+            className="lg:hidden p-2 rounded-lg hover:bg-white/10"
+            aria-label="Close navigation menu"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
-        <nav className=" flex-1 p-3 space-y-1">
-          {sidebarItems.map((item) => (
-            <Link 
-              key={item.key}
-              to={item.path}
-              onClick={() => {
-                setActiveTab(item.key);
-                setSidebarOpen(false);
-              }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium ${
-                activeTab === item.key
-                  ? "bg-white/10 text-white"
-                  : "text-white/70 hover:text-white hover:bg-white/5"
-              }`}
-            >
-              <item.icon className="w-5 h-5" />
-              {item.label}
-            </Link>
-          ))}
+        <nav className="flex-1 overflow-y-auto p-3 space-y-1" aria-label="Admin sections">
+          {sidebarItems.map((item) => {
+            const active = isActive(item.path);
+            return (
+              <Link
+                key={item.key}
+                to={item.path}
+                onClick={onClose}
+                aria-current={active ? "page" : undefined}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-white/10 text-white"
+                    : "text-white/75 hover:text-white hover:bg-white/5"
+                }`}
+              >
+                <item.icon className="w-5 h-5" aria-hidden="true" />
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="absolute bottom-0 left-0 right-0 p-4">
+        <div className="p-4 border-t border-primary-foreground/10">
           <button
-            onClick={signOut}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-white/70 hover:text-white hover:bg-white/5"
+            type="button"
+            onClick={handleSignOut}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-white/75 hover:text-white hover:bg-white/5 transition-colors"
           >
-            <LogOut className="w-5 h-5" />
+            <LogOut className="w-5 h-5" aria-hidden="true" />
             Sign Out
           </button>
         </div>
       </aside>
 
       {/* OVERLAY */}
-      {sidebarOpen && (
+      {open && (
         <div
           className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
+          onClick={onClose}
+          aria-hidden="true"
         />
       )}
-      <div className="flex-1 flex flex-col min-h-screen">   
-</div>
-    </div>
+    </>
   );
 }
-

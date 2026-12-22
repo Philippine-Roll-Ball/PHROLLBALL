@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CheckCircle2, XCircle, Loader2, AlertTriangle } from "lucide-react";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL;
+
 export function VerifyQr() {
   // Extract data from the URL: /verify/:entityType/:id
  const [searchParams] = useSearchParams();
@@ -16,7 +18,6 @@ export function VerifyQr() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [recordData, setRecordData] = useState<any>(null);
 
-  const API_BASE_URL = import.meta.env.VITE_API_URL;
   useEffect(() => {
     // Automatically verify when the page loads
     const verifyDocument = async () => {
@@ -115,7 +116,7 @@ export function VerifyQr() {
 
         <div className="mt-8 pt-6 border-t border-border">
           <p className="text-xs text-muted-foreground">
-            Philippine Rollball Federation Official Verification System
+            Philippine Roll Ball Association Official Verification System
           </p>
         </div>
       </div>

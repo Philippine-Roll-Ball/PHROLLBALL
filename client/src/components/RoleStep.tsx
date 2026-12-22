@@ -11,12 +11,20 @@ export const RoleStep = ({ formData, onChange }: Props) => {
             <h2 className="text-lg font-semibold border-b pb-2">Step 3: Membership Role</h2>
 
             <div>
-                <label className="text-sm font-medium">Occupation</label>
-                <input name="occupation" required value={formData.occupation} onChange={onChange} className="w-full mt-1 px-3 py-2 border rounded-lg bg-background"/>
+                <label htmlFor="reg-occupation" className="text-sm font-medium">Occupation</label>
+                <input
+                    id="reg-occupation"
+                    name="occupation"
+                    required
+                    value={formData.occupation}
+                    onChange={onChange}
+                    className="w-full mt-1 px-3 py-2 border rounded-lg bg-background"
+                />
             </div>
             <div>
-                <label className="text-sm font-medium">Select Role</label>
+                <label htmlFor="reg-role" className="text-sm font-medium">Select Role</label>
                 <select
+                    id="reg-role"
                     name="role"
                     required
                     value={formData.role}
@@ -30,7 +38,7 @@ export const RoleStep = ({ formData, onChange }: Props) => {
                     <option value="Official">Official</option>
                 </select>
             </div>
-            
+
         </div>
     );
 }

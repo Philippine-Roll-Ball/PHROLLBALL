@@ -1,13 +1,11 @@
 import seneres from "@/assets/officers/seneres.png";
-import tony from "@/assets/officers/tony.png"
-import sison from "@/assets/officers/sison.png"
-import hipos from "@/assets/officers/hipos2.png"
+import tony from "@/assets/officers/tony.png";
+import sison from "@/assets/officers/sison.png";
+import hipos from "@/assets/officers/hipos2.png";
 import relucano from "@/assets/officers/relucano.png";
 
 import { User } from "lucide-react";
 
-// MOCK DATA — replace `image` with actual photo imports later
-// e.g. import antonioPhoto from "@/assets/officers/antonio-ortega.jpg";
 const PRESIDENT = {
   name: "Antonio T. Ortega",
   role: "President & Executive Director, PRBA",
@@ -31,35 +29,32 @@ const OFFICERS = [
   {
     name: "Jayson Señeres",
     role: "President, United Reborn Skaters Roll Ball Association",
-    bio: "Champions Roll Ball initiatives and community engagement for the United Reborn Skaters Roll Ball Association.",
-    image: seneres
+    bio: "Leads the United Reborn Skaters Roll Ball Association, focusing on athlete development and grassroots competitions.",
+    image: seneres,
   },
   {
     name: "Jefferson Joven Señeres",
     role: "OIC, Cainta Roll Ball Association",
-    bio: "Champions Roll Ball initiatives and community engagement for the Cainta Association.",
-    image: null as string | null
+    bio: "Serves as Officer-in-Charge of the Cainta Roll Ball Association, coordinating local programs and member engagement.",
+    image: null as string | null,
   },
   {
-    name: "Mark Ken Relucano ",
+    name: "Mark Ken Relucano",
     role: "President, Bicol Roll Ball Association",
-    bio: "Champions Roll Ball initiatives and community engagement for the Bicol Roll Ball Association.",
-    image: relucano
+    bio: "Leads the Bicol Roll Ball Association in expanding the sport through local clinics, school partnerships, and regional tournaments.",
+    image: relucano,
   },
 ];
 
-// Shared placeholder — swap the `image` field above with a real import to replace
 const AvatarPlaceholder = ({ className = "" }: { className?: string }) => (
-  <div
-    className={`flex items-center justify-center bg-muted ${className}`}
-  >
+  <div className={`flex items-center justify-center bg-muted ${className}`} aria-hidden="true">
     <User className="w-1/3 h-1/3 text-muted-foreground/50" strokeWidth={1.5} />
   </div>
 );
 
 export function OfficerSection() {
   return (
-    <section id="officers" className="bg-background py-20 sm:py-28">
+    <section id="officers" className="scroll-mt-16 md:scroll-mt-20 bg-background py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="text-center max-w-2xl mx-auto">
@@ -80,6 +75,10 @@ export function OfficerSection() {
             <img
               src={PRESIDENT.image}
               alt={PRESIDENT.name}
+              loading="lazy"
+              decoding="async"
+              width={560}
+              height={576}
               className="w-full h-64 md:h-72 object-cover rounded-2xl"
             />
           ) : (
@@ -91,9 +90,7 @@ export function OfficerSection() {
               {PRESIDENT.name}
             </h3>
             <p className="text-primary font-medium mt-1">{PRESIDENT.role}</p>
-            <p className="mt-4 text-muted-foreground leading-relaxed">
-              {PRESIDENT.bio}
-            </p>
+            <p className="mt-4 text-muted-foreground leading-relaxed">{PRESIDENT.bio}</p>
           </div>
         </div>
 
@@ -108,21 +105,19 @@ export function OfficerSection() {
                 <img
                   src={officer.image}
                   alt={officer.name}
+                  loading="lazy"
+                  decoding="async"
+                  width={256}
+                  height={256}
                   className="w-32 h-32 rounded-full object-cover mx-auto mb-4"
                 />
               ) : (
                 <AvatarPlaceholder className="w-24 h-24 rounded-full mx-auto mb-4" />
               )}
 
-              <h3 className="font-display text-lg text-foreground">
-                {officer.name}
-              </h3>
-              <p className="text-primary text-sm font-medium mt-1">
-                {officer.role}
-              </p>
-              <p className="mt-3 text-muted-foreground text-sm leading-relaxed">
-                {officer.bio}
-              </p>
+              <h3 className="font-display text-lg text-foreground">{officer.name}</h3>
+              <p className="text-primary text-sm font-medium mt-1">{officer.role}</p>
+              <p className="mt-3 text-muted-foreground text-sm leading-relaxed">{officer.bio}</p>
             </div>
           ))}
         </div>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Download, QrCode as QrIcon, Save, Eye, Layers, X, CheckCircle2 } from "lucide-react";
 import JSZip from "jszip";
+import { useAuth } from "@/hook/useAuth";
 
 const ENTITY_TYPES = [
   { id: "member", label: "Member", placeholder: "e.g., MEM-2026-0001", bulkPattern: "MEM-2026-{n}" },
@@ -31,6 +32,8 @@ type QrBulkResult = {
 };
 
 export function GenerateQR() {
+  const { user } = useAuth();
+  const createdByEmail = user?.email ?? "admin";
   const [mode, setMode] = useState<"single" | "bulk">("single");
 
   // ---------- SINGLE MODE STATE ----------
@@ -110,7 +113,7 @@ export function GenerateQR() {
           entityType: selectedEntity,
           data: inputValue,
           securityToken: securityToken,
-          createdBy: "admin",
+          createdByEmail,
         }),
       });
 
@@ -208,7 +211,7 @@ export function GenerateQR() {
             entityType: bulkEntity,
             data: item.id,
             securityToken: item.token,
-            createdBy: "admin",
+            createdByEmail,
           })),
         }),
       });
@@ -311,9 +314,11 @@ export function GenerateQR() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       {/* Mode toggle */}
-      <div className="flex gap-2 bg-muted p-1 rounded-lg w-fit">
+      <div className="flex gap-2 bg-muted p-1 rounded-lg w-fit" role="group" aria-label="QR generation mode">
         <button
+          type="button"
           onClick={() => setMode("single")}
+          aria-pressed={mode === "single"}
           className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
             mode === "single" ? "bg-card shadow-sm" : "text-muted-foreground"
           }`}
@@ -321,12 +326,14 @@ export function GenerateQR() {
           Single
         </button>
         <button
+          type="button"
           onClick={() => setMode("bulk")}
+          aria-pressed={mode === "bulk"}
           className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${
             mode === "bulk" ? "bg-card shadow-sm" : "text-muted-foreground"
           }`}
         >
-          <Layers className="w-3.5 h-3.5" />
+          <Layers className="w-3.5 h-3.5" aria-hidden="true" />
           Bulk
         </button>
       </div>
@@ -352,8 +359,11 @@ export function GenerateQR() {
 
             <form onSubmit={handlePreview} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Entity Type</label>
+                <label htmlFor="single-entity-type" className="block text-sm font-medium mb-1">
+                  Entity Type
+                </label>
                 <select
+                  id="single-entity-type"
                   value={selectedEntity}
                   onChange={(e) => {
                     setSelectedEntity(e.target.value);
@@ -372,8 +382,11 @@ export function GenerateQR() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Record ID / Tracking Number</label>
+                <label htmlFor="single-record-id" className="block text-sm font-medium mb-1">
+                  Record ID / Tracking Number
+                </label>
                 <input
+                  id="single-record-id"
                   type="text"
                   required
                   value={inputValue}
@@ -463,8 +476,11 @@ export function GenerateQR() {
 
             <form onSubmit={handleBulkPreview} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Entity Type</label>
+                <label htmlFor="bulk-entity-type" className="block text-sm font-medium mb-1">
+                  Entity Type
+                </label>
                 <select
+                  id="bulk-entity-type"
                   value={bulkEntity}
                   onChange={(e) => {
                     const newEntityId = e.target.value;
@@ -484,8 +500,11 @@ export function GenerateQR() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">ID Pattern</label>
+                <label htmlFor="bulk-id-pattern" className="block text-sm font-medium mb-1">
+                  ID Pattern
+                </label>
                 <input
+                  id="bulk-id-pattern"
                   type="text"
                   required
                   value={pattern}
@@ -500,8 +519,11 @@ export function GenerateQR() {
 
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Start</label>
+                  <label htmlFor="bulk-range-start" className="block text-sm font-medium mb-1">
+                    Start
+                  </label>
                   <input
+                    id="bulk-range-start"
                     type="number"
                     value={rangeStart}
                     onChange={(e) => setRangeStart(Number(e.target.value))}
@@ -509,8 +531,11 @@ export function GenerateQR() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">End</label>
+                  <label htmlFor="bulk-range-end" className="block text-sm font-medium mb-1">
+                    End
+                  </label>
                   <input
+                    id="bulk-range-end"
                     type="number"
                     value={rangeEnd}
                     onChange={(e) => setRangeEnd(Number(e.target.value))}
@@ -518,8 +543,11 @@ export function GenerateQR() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Zero-pad to</label>
+                  <label htmlFor="bulk-zero-pad" className="block text-sm font-medium mb-1">
+                    Zero-pad to
+                  </label>
                   <input
+                    id="bulk-zero-pad"
                     type="number"
                     min={1}
                     max={6}

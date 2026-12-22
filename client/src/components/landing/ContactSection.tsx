@@ -1,24 +1,47 @@
-import { Mail, Phone, MapPin } from "lucide-react";
+import { Facebook, Mail, MapPin } from "lucide-react";
 
-// MOCK DATA — replace with real contact details as needed
-const CONTACT_INFO = [
+type ContactLine = {
+  text: string;
+  href?: string;
+  external?: boolean;
+};
+
+type ContactItem = {
+  icon: typeof Mail;
+  label: string;
+  lines: ContactLine[];
+};
+
+const CONTACT_INFO: ContactItem[] = [
   {
     icon: Mail,
     label: "Email",
     lines: [
-      "phil.rollball.fed.021023@gmail.com",
-      "rollball.pilipinas0525@gmail.com",
+      {
+        text: "phil.rollball.fed.021023@gmail.com",
+        href: "mailto:phil.rollball.fed.021023@gmail.com",
+      },
+      {
+        text: "rollball.pilipinas0525@gmail.com",
+        href: "mailto:rollball.pilipinas0525@gmail.com",
+      },
     ],
-  },
-  {
-    icon: Phone,
-    label: "Phone",
-    lines: ["+63 912 345 6789"],
   },
   {
     icon: MapPin,
     label: "Location",
-    lines: ["Metro Manila, Philippines"],
+    lines: [{ text: "Metro Manila, Philippines" }],
+  },
+  {
+    icon: Facebook,
+    label: "Facebook",
+    lines: [
+      {
+        text: "Philippine Roll Ball Association",
+        href: "https://www.facebook.com/philippinerollballassociation",
+        external: true,
+      },
+    ],
   },
 ];
 
@@ -27,7 +50,7 @@ const MAP_EMBED_URL =
 
 export function ContactSection() {
   return (
-    <section id="contact" className="bg-background py-20 sm:py-28">
+    <section id="contact" className="scroll-mt-16 md:scroll-mt-20 bg-background py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="text-center max-w-2xl mx-auto">
@@ -51,17 +74,28 @@ export function ContactSection() {
                 className="bg-card border border-border rounded-2xl p-6 flex items-start gap-4 group hover:border-primary/30 transition-all duration-300"
               >
                 <div className="w-12 h-12 shrink-0 rounded-full bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                  <item.icon className="w-5 h-5 text-primary" />
+                  <item.icon className="w-5 h-5 text-primary" aria-hidden="true" />
                 </div>
-                <div>
-                  <div className="text-foreground font-medium text-sm mb-1">
-                    {item.label}
-                  </div>
-                  {item.lines.map((line) => (
-                    <p key={line} className="text-muted-foreground text-sm">
-                      {line}
-                    </p>
-                  ))}
+                <div className="min-w-0 space-y-1">
+                  <div className="text-foreground font-medium text-sm mb-1">{item.label}</div>
+                  {item.lines.map((line) =>
+                    line.href ? (
+                      <p key={line.text} className="text-sm break-words leading-6">
+                        <a
+                          href={line.href}
+                          target={line.external ? "_blank" : undefined}
+                          rel={line.external ? "noopener noreferrer" : undefined}
+                          className="inline-flex min-h-6 items-center text-primary hover:underline underline-offset-2"
+                        >
+                          {line.text}
+                        </a>
+                      </p>
+                    ) : (
+                      <p key={line.text} className="text-muted-foreground text-sm">
+                        {line.text}
+                      </p>
+                    )
+                  )}
                 </div>
               </div>
             ))}

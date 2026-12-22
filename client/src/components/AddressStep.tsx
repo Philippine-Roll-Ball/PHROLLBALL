@@ -2,8 +2,8 @@ import { useAddress } from "@/hook/useRegion";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const AddressStep = ({ formData, onChange, setFormData } : any) => {
-    const { 
-        regionList, provinceList, cityList, barangayList, 
+    const {
+        regionList, provinceList, cityList, barangayList,
         handleRegionChange, handleProvinceChange, handleCityChange, handleBarangayChange
     } = useAddress(setFormData);
 
@@ -13,10 +13,12 @@ export const AddressStep = ({ formData, onChange, setFormData } : any) => {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm font-medium">Email Address</label>
+                  <label htmlFor="reg-email" className="text-sm font-medium">Email Address</label>
                   <input
+                    id="reg-email"
                     type="email"
                     name="email"
+                    autoComplete="email"
                     required
                     value={formData.email}
                     onChange={onChange}
@@ -26,10 +28,12 @@ export const AddressStep = ({ formData, onChange, setFormData } : any) => {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium">Phone Number</label>
+                  <label htmlFor="reg-contact-number" className="text-sm font-medium">Phone Number</label>
                   <input
+                    id="reg-contact-number"
                     type="text"
                     name="ContactNumber"
+                    autoComplete="tel"
                     required
                     value={formData.ContactNumber}
                     onChange={onChange}
@@ -41,8 +45,9 @@ export const AddressStep = ({ formData, onChange, setFormData } : any) => {
 
               <div className="grid grid-cols-2 gap-4 mt-2">
                 <div>
-                  <label className="text-sm font-medium">Region</label>
+                  <label htmlFor="reg-region" className="text-sm font-medium">Region</label>
                   <select
+                    id="reg-region"
                     name="region"
                     required
                     value={formData.region}
@@ -59,8 +64,9 @@ export const AddressStep = ({ formData, onChange, setFormData } : any) => {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium">Province</label>
+                  <label htmlFor="reg-province" className="text-sm font-medium">Province</label>
                   <select
+                    id="reg-province"
                     name="province"
                     required
                     value={formData.province}
@@ -78,8 +84,9 @@ export const AddressStep = ({ formData, onChange, setFormData } : any) => {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium">City/Municipality</label>
+                  <label htmlFor="reg-city" className="text-sm font-medium">City/Municipality</label>
                   <select
+                    id="reg-city"
                     name="city"
                     required
                     value={formData.city}
@@ -97,8 +104,9 @@ export const AddressStep = ({ formData, onChange, setFormData } : any) => {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium">Barangay</label>
+                  <label htmlFor="reg-barangay" className="text-sm font-medium">Barangay</label>
                   <select
+                    id="reg-barangay"
                     name="barangay"
                     required
                     value={formData.barangay}
