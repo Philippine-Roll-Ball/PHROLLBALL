@@ -1,5 +1,6 @@
 ﻿using Google.Cloud.Firestore;
 using Google.Cloud.Storage.V1;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using server.Models;
 
@@ -22,20 +23,37 @@ namespace server.Controllers
         [HttpGet("a")]
         public async Task<IActionResult> GetGalleryImages()
         {
-            var collection = _firestoreDb.Collection("gallery_images");
-            var snapshot = await collection.GetSnapshotAsync();
-            var images = snapshot.Documents.Select(doc => new
+            try
             {
-                Id = doc.Id,
-                ImageUrl = doc.GetValue<string>("image_url"),
-                UploadedBy = doc.GetValue<string>("uploaded_by"),
-                UploadedAt = doc.GetValue<Timestamp>("uploaded_at").ToDateTime(),
-                ByteSize = doc.GetValue<long>("byte_size"),
-                MimeType = doc.GetValue<string>("mime_type")
-            }).ToList();
-            return Ok(images);
+                var collection = _firestoreDb.Collection("gallery_images");
+                var snapshot = await collection.GetSnapshotAsync();
+                var images = snapshot.Documents.Select(doc =>
+                {
+                    doc.TryGetValue<string>("image_url", out var imageUrl);
+                    doc.TryGetValue<string>("uploaded_by", out var uploadedBy);
+                    doc.TryGetValue<Timestamp>("uploaded_at", out var uploadedAt);
+                    doc.TryGetValue<long>("byte_size", out var byteSize);
+                    doc.TryGetValue<string>("mime_type", out var mimeType);
+
+                    return new
+                    {
+                        Id = doc.Id,
+                        ImageUrl = imageUrl ?? string.Empty,
+                        UploadedBy = uploadedBy ?? "Unknown",
+                        UploadedAt = doc.ContainsField("uploaded_at") ? uploadedAt.ToDateTime() : DateTime.MinValue,
+                        ByteSize = byteSize,
+                        MimeType = mimeType ?? "application/octet-stream"
+                    };
+                }).ToList();
+                return Ok(images);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, "An error occurred while loading gallery images. " + ex.Message);
+            }
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpPost("upload")]
         public async Task<IActionResult> UploadGalleryImage([FromForm] BulkGallery galleryUploadRequest)
         {
@@ -106,6 +124,7 @@ namespace server.Controllers
         /// The endpoint will delete the corresponding documents from Firestore and the associated images from Cloud Storage.
         /// </summary>
         /// <returns></returns>
+        [Authorize(Roles = "Admin")]
         [HttpPost("delete-bulk")]
         public async Task<IActionResult> DeleteGalleryImages([FromBody] List<string> documentIds)
         {
