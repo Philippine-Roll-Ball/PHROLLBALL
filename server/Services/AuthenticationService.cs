@@ -16,18 +16,26 @@ namespace server.Services
             _configuration = configuration;
         }
 
-        public string IssueJwt(string? Uid, string? email, string? role)
+        public string IssueJwt(string? Uid, string? email, string? role, int? organizationId = null)
         {
+            var canonicalRole = RoleNames.Canonicalize(role) ?? role;
             var claims = new List<Claim>
             {
-                new Claim(JwtRegisteredClaimNames.Sub, Uid),
-                new Claim(JwtRegisteredClaimNames.Email, email),
-                new Claim(ClaimTypes.Role, role),
+                new Claim(JwtRegisteredClaimNames.Sub, Uid ?? string.Empty),
+                new Claim(ClaimTypes.NameIdentifier, Uid ?? string.Empty),
+                new Claim(JwtRegisteredClaimNames.Email, email ?? string.Empty),
+                new Claim(ClaimTypes.Email, email ?? string.Empty),
+                new Claim(ClaimTypes.Role, canonicalRole ?? string.Empty),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
             };
 
+            if (organizationId.HasValue)
+            {
+                claims.Add(new Claim("organizationId", organizationId.Value.ToString()));
+            }
+
             
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]));
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"] ?? string.Empty));
 
             var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
