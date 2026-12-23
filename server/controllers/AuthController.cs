@@ -53,7 +53,11 @@ namespace server.controllers
                     return Unauthorized(new { message = "User not found" });
                 }
 
-                var jwtToken = _authService.IssueJwt(user.UserID, user.Email, user.Role);
+                var jwtToken = _authService.IssueJwt(
+                    user.UserID,
+                    user.Email,
+                    user.Role,
+                    user.OrganizationID);
 
                 return Ok(new { message = "Login successful", token = jwtToken });
             }
