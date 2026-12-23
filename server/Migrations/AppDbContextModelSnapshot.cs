@@ -55,6 +55,131 @@ namespace server.Migrations
                     b.ToTable("News");
                 });
 
+            modelBuilder.Entity("server.Models.Application", b =>
+                {
+                    b.Property<int>("ApplicationID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ApplicationID"));
+
+                    b.Property<string>("ApplicantEmail")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ApplicantFirebaseUid")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("ApplicantUserID")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("OrganizationID")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReviewRemarks")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ApplicationID");
+
+                    b.HasIndex("ApplicantEmail");
+
+                    b.HasIndex("ApplicantFirebaseUid");
+
+                    b.HasIndex("ApplicantUserID");
+
+                    b.HasIndex("OrganizationID");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("Type");
+
+                    b.ToTable("Applications", (string)null);
+                });
+
+            modelBuilder.Entity("server.Models.ApplicationDocument", b =>
+                {
+                    b.Property<int>("DocumentID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DocumentID"));
+
+                    b.Property<int>("ApplicationID")
+                        .HasColumnType("int");
+
+                    b.Property<long>("ByteSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("StoragePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("DocumentID");
+
+                    b.HasIndex("ApplicationID");
+
+                    b.ToTable("ApplicationDocuments", (string)null);
+                });
+
             modelBuilder.Entity("server.Models.Match", b =>
                 {
                     b.Property<int?>("MatchID")
@@ -91,6 +216,89 @@ namespace server.Migrations
                     b.HasIndex("TeamID");
 
                     b.ToTable("MatchTeams");
+                });
+
+            modelBuilder.Entity("server.Models.Organization", b =>
+                {
+                    b.Property<int>("OrganizationID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("OrganizationID"));
+
+                    b.Property<string>("Acronym")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("ContactEmail")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ContactPhone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("OrganizationID");
+
+                    b.HasIndex("Acronym")
+                        .IsUnique()
+                        .HasFilter("[Acronym] IS NOT NULL");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Organizations", (string)null);
+                });
+
+            modelBuilder.Entity("server.Models.PlayerNumberCounter", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LastNumber")
+                        .HasColumnType("int");
+
+                    b.HasKey("Year");
+
+                    b.ToTable("PlayerNumberCounters", (string)null);
                 });
 
             modelBuilder.Entity("server.Models.QrCode", b =>
@@ -140,6 +348,9 @@ namespace server.Migrations
                     b.Property<int?>("Matches")
                         .HasColumnType("int");
 
+                    b.Property<int?>("OrganizationID")
+                        .HasColumnType("int");
+
                     b.Property<string>("TeamName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -151,6 +362,8 @@ namespace server.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("TeamID");
+
+                    b.HasIndex("OrganizationID");
 
                     b.ToTable("Teams");
                 });
@@ -249,6 +462,13 @@ namespace server.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<DateTime?>("MembershipExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MembershipStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("MiddleName")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -264,8 +484,15 @@ namespace server.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<int?>("OrganizationID")
+                        .HasColumnType("int");
+
                     b.Property<string>("OtherSports")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PlayerNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("ProfileImageUrl")
                         .HasMaxLength(255)
@@ -273,8 +500,8 @@ namespace server.Migrations
 
                     b.Property<string>("Role")
                         .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("Sex")
                         .IsRequired()
@@ -290,23 +517,20 @@ namespace server.Migrations
 
                     b.HasKey("UserID");
 
-                    b.ToTable("Users");
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationID");
+
+                    b.HasIndex("PlayerNumber")
+                        .IsUnique()
+                        .HasFilter("[PlayerNumber] IS NOT NULL");
+
+                    b.ToTable("Users", (string)null);
 
                     b.HasDiscriminator<string>("Role").HasValue("User");
 
                     b.UseTphMappingStrategy();
-                });
-
-            modelBuilder.Entity("server.Models.Admin", b =>
-                {
-                    b.HasBaseType("server.Models.User");
-
-                    b.HasIndex("Email")
-                        .IsUnique();
-
-                    b.HasIndex("TeamID");
-
-                    b.HasDiscriminator().HasValue("Admin");
                 });
 
             modelBuilder.Entity("server.Models.Coach", b =>
@@ -321,6 +545,15 @@ namespace server.Migrations
                     b.HasDiscriminator().HasValue("Coach");
                 });
 
+            modelBuilder.Entity("server.Models.OrganizationAdmin", b =>
+                {
+                    b.HasBaseType("server.Models.User");
+
+                    b.HasIndex("TeamID");
+
+                    b.HasDiscriminator().HasValue("OrganizationAdmin");
+                });
+
             modelBuilder.Entity("server.Models.Player", b =>
                 {
                     b.HasBaseType("server.Models.User");
@@ -328,6 +561,43 @@ namespace server.Migrations
                     b.HasIndex("TeamID");
 
                     b.HasDiscriminator().HasValue("Player");
+                });
+
+            modelBuilder.Entity("server.Models.SuperAdmin", b =>
+                {
+                    b.HasBaseType("server.Models.User");
+
+                    b.HasIndex("TeamID");
+
+                    b.HasDiscriminator().HasValue("SuperAdmin");
+                });
+
+            modelBuilder.Entity("server.Models.Application", b =>
+                {
+                    b.HasOne("server.Models.User", "ApplicantUser")
+                        .WithMany()
+                        .HasForeignKey("ApplicantUserID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("server.Models.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ApplicantUser");
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("server.Models.ApplicationDocument", b =>
+                {
+                    b.HasOne("server.Models.Application", "Application")
+                        .WithMany("Documents")
+                        .HasForeignKey("ApplicationID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Application");
                 });
 
             modelBuilder.Entity("server.Models.MatchTeam", b =>
@@ -349,6 +619,16 @@ namespace server.Migrations
                     b.Navigation("Team");
                 });
 
+            modelBuilder.Entity("server.Models.Team", b =>
+                {
+                    b.HasOne("server.Models.Organization", "Organization")
+                        .WithMany("Teams")
+                        .HasForeignKey("OrganizationID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Organization");
+                });
+
             modelBuilder.Entity("server.Models.TournamentTeam", b =>
                 {
                     b.HasOne("server.Models.Team", "Team")
@@ -368,13 +648,14 @@ namespace server.Migrations
                     b.Navigation("Tournament");
                 });
 
-            modelBuilder.Entity("server.Models.Admin", b =>
+            modelBuilder.Entity("server.Models.User", b =>
                 {
-                    b.HasOne("server.Models.Team", "TeamAssigned")
-                        .WithMany()
-                        .HasForeignKey("TeamID");
+                    b.HasOne("server.Models.Organization", "Organization")
+                        .WithMany("Users")
+                        .HasForeignKey("OrganizationID")
+                        .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("TeamAssigned");
+                    b.Navigation("Organization");
                 });
 
             modelBuilder.Entity("server.Models.Coach", b =>
@@ -383,6 +664,15 @@ namespace server.Migrations
                         .WithOne("CoachAssigned")
                         .HasForeignKey("server.Models.Coach", "TeamID")
                         .HasConstraintName("FK_Users_Teams_TeamID1");
+
+                    b.Navigation("TeamAssigned");
+                });
+
+            modelBuilder.Entity("server.Models.OrganizationAdmin", b =>
+                {
+                    b.HasOne("server.Models.Team", "TeamAssigned")
+                        .WithMany()
+                        .HasForeignKey("TeamID");
 
                     b.Navigation("TeamAssigned");
                 });
@@ -396,9 +686,30 @@ namespace server.Migrations
                     b.Navigation("TeamAssigned");
                 });
 
+            modelBuilder.Entity("server.Models.SuperAdmin", b =>
+                {
+                    b.HasOne("server.Models.Team", "TeamAssigned")
+                        .WithMany()
+                        .HasForeignKey("TeamID");
+
+                    b.Navigation("TeamAssigned");
+                });
+
+            modelBuilder.Entity("server.Models.Application", b =>
+                {
+                    b.Navigation("Documents");
+                });
+
             modelBuilder.Entity("server.Models.Match", b =>
                 {
                     b.Navigation("MatchTeams");
+                });
+
+            modelBuilder.Entity("server.Models.Organization", b =>
+                {
+                    b.Navigation("Teams");
+
+                    b.Navigation("Users");
                 });
 
             modelBuilder.Entity("server.Models.Team", b =>
