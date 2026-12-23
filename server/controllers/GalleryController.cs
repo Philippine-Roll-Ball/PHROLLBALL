@@ -53,7 +53,7 @@ namespace server.Controllers
             }
         }
 
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "SuperAdmin,Admin")]
         [HttpPost("upload")]
         public async Task<IActionResult> UploadGalleryImage([FromForm] BulkGallery galleryUploadRequest)
         {
@@ -124,7 +124,7 @@ namespace server.Controllers
         /// The endpoint will delete the corresponding documents from Firestore and the associated images from Cloud Storage.
         /// </summary>
         /// <returns></returns>
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "SuperAdmin,Admin")]
         [HttpPost("delete-bulk")]
         public async Task<IActionResult> DeleteGalleryImages([FromBody] List<string> documentIds)
         {
