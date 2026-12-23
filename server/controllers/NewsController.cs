@@ -49,7 +49,7 @@ public class NewsController : ControllerBase
         }
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "SuperAdmin,Admin")]
     [HttpPost("create")]
     public async Task<IActionResult> CreateNews([FromBody] NewsRequestDto newsRequest)
     {
@@ -91,7 +91,7 @@ public class NewsController : ControllerBase
         }
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "SuperAdmin,Admin")]
     [HttpPatch("update/{id}")]
     public async Task<IActionResult> UpdateNews(int id, [FromBody] NewsRequestDto newsRequest)
     {
@@ -126,7 +126,7 @@ public class NewsController : ControllerBase
         }
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "SuperAdmin,Admin")]
     [HttpDelete("delete/{id}")]
     public async Task<IActionResult> DeleteNews(int id)
     {
