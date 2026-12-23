@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace server.Controllers
 {
     [ApiController]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "SuperAdmin,Admin")]
     [Route("api/[controller]")]
     public class TestController : ControllerBase
     {
