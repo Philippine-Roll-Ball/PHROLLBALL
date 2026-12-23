@@ -35,7 +35,7 @@ namespace server.Controllers
             }
         }
 
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "SuperAdmin,Admin")]
         [HttpPost("create")]
         public async Task<IActionResult> CreateTournament([FromBody] CreateTournamentDto request)
         {
@@ -78,7 +78,7 @@ namespace server.Controllers
             }
         }
 
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "SuperAdmin,Admin")]
         [HttpPatch("update/{id}")]
         public async Task<IActionResult> UpdateTournament(int id, [FromBody] UpdateTournamentDto request)
         {
@@ -113,7 +113,7 @@ namespace server.Controllers
             }
         }
 
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "SuperAdmin,Admin")]
         [HttpDelete("delete/{id}")]
         public async Task<IActionResult> DeleteTournament(int id)
         {
