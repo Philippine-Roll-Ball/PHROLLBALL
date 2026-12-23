@@ -2,11 +2,12 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using server.Data;
+using server.Services;
 
 namespace server.controllers
 {
     [ApiController]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = RoleNames.SuperAdminAuthorize)]
     [Route("api/[controller]")]
     public class RoleController : ControllerBase
     {
@@ -27,17 +28,14 @@ namespace server.controllers
                 return BadRequest(new { Error = "Both Uid and Role are required." });
             }
 
-            var canonicalRole = request.Role.Trim().ToLowerInvariant() switch
-            {
-                "admin" => "Admin",
-                "coach" => "Coach",
-                "player" => "Player",
-                _ => null
-            };
+            var canonicalRole = RoleNames.Canonicalize(request.Role);
 
             if (canonicalRole == null)
             {
-                return BadRequest(new { Error = "Invalid role. Allowed roles are Admin, Coach, and Player." });
+                return BadRequest(new
+                {
+                    Error = "Invalid role. Allowed roles are SuperAdmin, OrganizationAdmin, Coach, and Player."
+                });
             }
 
             try
