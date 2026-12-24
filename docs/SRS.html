@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>PRBA Management System — Updated Software Requirements Specification (v2.0)</title>
+  <style>
+    :root {
+      --prba-blue: #0b3a8c;
+      --prba-blue-dark: #07265c;
+      --prba-red: #c8102e;
+      --prba-gold: #f2b705;
+      --ink: #172033;
+      --muted: #5b667a;
+      --line: #d9e0ea;
+      --surface: #ffffff;
+      --bg: #f4f7fb;
+      --soft-blue: #eef4ff;
+      --soft-gold: #fff8e1;
+      --soft-red: #fff1f2;
+      --soft-green: #ecfdf3;
+      --green: #067647;
+      --radius: 12px;
+      --shadow: 0 10px 28px rgba(15, 35, 70, 0.08);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.65;
+      font-size: 15.5px;
+    }
+    a { color: var(--prba-blue); }
+    a:focus-visible, button:focus-visible { outline: 3px solid var(--prba-gold); outline-offset: 2px; }
+
+    /* Header */
+    .doc-header {
+      background: linear-gradient(135deg, var(--prba-blue-dark), var(--prba-blue) 60%, #1554bd);
+      color: #fff;
+      padding: 42px 24px 34px;
+      border-bottom: 6px solid var(--prba-gold);
+    }
+    .header-inner { max-width: 1280px; margin: 0 auto; }
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-weight: 700;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.25);
+      padding: 5px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .doc-header h1 { margin: 0 0 6px; font-size: clamp(1.65rem, 3.2vw, 2.5rem); line-height: 1.2; }
+    .doc-header p { margin: 0; max-width: 900px; color: #dbe7ff; }
+    .doc-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-top: 22px;
+    }
+    .doc-meta div {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      color: #dbe7ff;
+    }
+    .doc-meta strong { display: block; color: #fff; font-size: 0.88rem; margin-bottom: 1px; }
+
+    /* Layout */
+    .layout {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 285px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    .toc {
+      position: sticky;
+      top: 16px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      font-size: 0.86rem;
+    }
+    .toc h2 { margin: 0 0 8px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .toc ol { margin: 0; padding-left: 18px; }
+    .toc li { margin: 5px 0; }
+    .toc a { text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+    .toc .sub { padding-left: 16px; font-size: 0.8rem; }
+
+    main { min-width: 0; }
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 26px 28px;
+      margin-bottom: 22px;
+    }
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.35rem;
+      color: var(--prba-blue-dark);
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--soft-blue);
+    }
+    h3 { margin: 22px 0 9px; font-size: 1.05rem; color: var(--prba-blue); }
+    h4 { margin: 18px 0 7px; font-size: 0.95rem; }
+    p { margin: 0 0 11px; }
+    ul, ol { margin: 0 0 12px; padding-left: 22px; }
+    li { margin: 4px 0; }
+    code {
+      font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+      font-size: 0.87em;
+      background: #f0f3f8;
+      border: 1px solid #e1e7f0;
+      border-radius: 5px;
+      padding: 1px 5px;
+      word-break: break-word;
+    }
+    pre {
+      background: #0d1b33;
+      color: #e9f1ff;
+      border-radius: 10px;
+      padding: 15px 16px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      border: 1px solid #1c335c;
+    }
+    pre code { background: transparent; border: 0; padding: 0; color: inherit; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 10px 0 16px; border: 1px solid var(--line); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; min-width: 620px; }
+    caption { text-align: left; font-weight: 700; padding: 9px 12px; background: var(--soft-blue); color: var(--prba-blue-dark); }
+    th, td { padding: 9px 11px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+    th { background: #f1f5fb; color: #24324a; font-weight: 700; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    tbody tr:nth-child(even) td { background: #fbfcfe; }
+
+    /* Callouts */
+    .callout {
+      border-left: 5px solid var(--prba-blue);
+      background: var(--soft-blue);
+      border-radius: 0 10px 10px 0;
+      padding: 13px 16px;
+      margin: 14px 0 16px;
+    }
+    .callout.gold { border-left-color: var(--prba-gold); background: var(--soft-gold); }
+    .callout.red { border-left-color: var(--prba-red); background: var(--soft-red); }
+    .callout strong { color: var(--prba-blue-dark); }
+    .badge {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge.first { background: #e0ecff; color: #123f8f; }
+    .badge.next { background: #e7f8ef; color: #06633b; }
+    .badge.confirm { background: #fff1cc; color: #7a5200; }
+    .badge.critical { background: var(--prba-red); color: #fff; }
+
+    /* Grid cards */
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 12px 0 16px; }
+    .mini-card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 13px 14px;
+      background: #fbfcfe;
+    }
+    .mini-card h4 { margin: 0 0 5px; color: var(--prba-blue-dark); }
+    .mini-card p { margin: 0; font-size: 0.87rem; color: var(--muted); }
+
+    /* Flow diagram (text-based) */
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+    .flow .node {
+      border: 1px solid #bfd2f4;
+      background: var(--soft-blue);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: var(--prba-blue-dark);
+    }
+    .flow .arrow { color: var(--muted); font-weight: 700; }
+
+    /* Code / status */
+    .ok { color: var(--green); font-weight: 700; }
+    .warn { color: #9a6700; font-weight: 700; }
+    .danger { color: var(--prba-red); font-weight: 700; }
+
+    /* Footer */
+    footer.doc-footer {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 24px 40px;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+    .print-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 16px;
+      padding: 9px 15px;
+      border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.4);
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.86rem;
+    }
+    .print-btn:hover { background: rgba(255,255,255,0.22); }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; padding: 16px; }
+      .toc { position: static; max-height: none; }
+      section.card { padding: 20px 17px; }
+    }
+    @media print {
+      body { background: #fff; font-size: 10.5pt; }
+      .doc-header { background: #fff !important; color: #000; border-bottom: 2px solid #000; padding: 0 0 12px; }
+      .doc-meta div { background: #fff; border-color: #999; color: #000; }
+      .doc-meta strong, .doc-header p { color: #000; }
+      .eyebrow { color: #000; border-color: #000; background: #fff; }
+      .print-btn, .toc { display: none !important; }
+      .layout { display: block; padding: 0; max-width: none; }
+      section.card { box-shadow: none; border: 1px solid #bbb; break-inside: avoid-page; page-break-inside: auto; }
+      h2 { break-after: avoid; }
+      table { font-size: 8.5pt; }
+      .table-wrap { overflow: visible; }
+      .badge { border: 1px solid #666; color: #000 !important; background: #fff !important; }
+      a { color: #000; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="doc-header">
+    <div class="header-inner">
+      <span class="eyebrow">Philippine Roll Ball Association</span>
+      <h1>Software Requirements Specification (Updated)</h1>
+      <p>PRBA Management System &amp; Public Website — updated SRS for the next implementation cycle, aligned with the current system architecture and including content-aware QR verification.</p>
+      <div class="doc-meta">
+        <div><strong>Version</strong>2.0 (Draft for implementation)</div>
+        <div><strong>Date</strong>25 December 2026</div>
+        <div><strong>Supersedes</strong>PRBA SRS draft PDF</div>
+        <div><strong>Architecture ref.</strong><code>docs/PROJECT_ARCHITECTURE.md</code></div>
+        <div><strong>Repository</strong><code>PHROLLBALL</code> (<code>client/</code> + <code>server/</code>)</div>
+      </div>
+      <button class="print-btn" type="button" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="Document table of contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="#s1">Introduction</a></li>
+        <li><a href="#s2">System Context &amp; Users</a></li>
+        <li><a href="#s3">Landing Page Features</a></li>
+        <li>
+          <a href="#s4">Functional Requirements</a>
+          <ol class="sub">
+            <li><a href="#s4-1">Accounts, roles &amp; access</a></li>
+            <li><a href="#s4-2">QR &amp; verification</a></li>
+          </ol>
+        </li>
+        <li>
+          <a href="#s5">QR Content Verification</a>
+          <ol class="sub">
+            <li><a href="#s5-2">Entity types &amp; fields</a></li>
+            <li><a href="#s5-3">Admin experience</a></li>
+            <li><a href="#s5-5">API contract</a></li>
+            <li><a href="#s5-6">Public verify page</a></li>
+            <li><a href="#s5-7">Acceptance criteria</a></li>
+          </ol>
+        </li>
+        <li><a href="#s6">Non-Functional Requirements</a></li>
+        <li><a href="#s7">Registration Process</a></li>
+        <li><a href="#s8">Technology Stack &amp; Architecture</a></li>
+        <li><a href="#s9">Data Model &amp; Database Design</a></li>
+        <li><a href="#s10">API &amp; Interface Requirements</a></li>
+        <li><a href="#s11">Security, Privacy &amp; Compliance</a></li>
+        <li><a href="#s12">Acceptance Criteria &amp; Traceability</a></li>
+        <li><a href="#s13">Baseline &amp; Gap Analysis</a></li>
+        <li><a href="#s14">Release Plan &amp; Milestones</a></li>
+        <li><a href="#s15">Open Questions</a></li>
+        <li><a href="#s16">Glossary</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <!-- 1 -->
+      <section class="card" id="s1">
+        <h2>1. Introduction</h2>
+        <h3>1.1 Purpose</h3>
+        <p>This Software Requirements Specification (SRS) defines what the <strong>Philippine Roll Ball Association (PRBA) Management System</strong> must do and how well it must do it. The system consists of:</p>
+        <ul>
+          <li>a <strong>public website</strong> for visitors, organizations, players, coaches, and PRBA officials; and</li>
+          <li><strong>private, role-based accounts</strong> for managing organizations, players, coaches, teams, training schedules, attendance, events, news, reports, and verification QR codes.</li>
+        </ul>
+        <p>This document updates the draft PRBA SRS. It reconciles the draft with the current architecture and codebase documented in <code>docs/PROJECT_ARCHITECTURE.md</code>, and adds the next-implementation requirement that <strong>QR verification must verify and display the content details of the record or file the QR code was issued for</strong> — for example, <strong>Recipient</strong>, <strong>Date</strong>, and <strong>Subject</strong> for a document.</p>
+
+        <h3>1.2 Scope</h3>
+        <div class="grid">
+          <div class="mini-card">
+            <h4>First three-month release (draft scope)</h4>
+            <p>User accounts and roles, organization and player registration, approvals, coaches and teams, membership monitoring, digital Player ID, basic training schedules and attendance, events, news and announcements, reports and dashboard, public website.</p>
+          </div>
+          <div class="mini-card">
+            <h4>Updated for next implementation</h4>
+            <p>Content-aware QR generation and verification, data-backed PRBA statistics and public sections, expanded roles (Super Admin and Organization Admin), and prerequisite security/configuration hardening.</p>
+          </div>
+          <div class="mini-card">
+            <h4>Out of scope (unless confirmed)</h4>
+            <p>Online payments, native mobile apps, live scoring/streaming, full tournament bracket automation, advanced performance analytics (FR-14 is <em>To confirm</em>), and federation-wide third-party integrations.</p>
+          </div>
+        </div>
+
+        <h3>1.3 References &amp; Conventions</h3>
+        <ul>
+          <li><strong>References:</strong> <code>PRBA SRS.pdf</code> (draft), <code>docs/PROJECT_ARCHITECTURE.md</code>, current <code>client/</code> and <code>server/</code>, and <code>server/Entities.md</code>.</li>
+          <li><strong>FR-xx</strong> functional requirement · <strong>NFR-xx</strong> non-functional requirement · <strong>RP-xx</strong> registration process · <strong>QR-AC-xx</strong> QR acceptance criterion.</li>
+          <li><strong>Release values:</strong> <span class="badge first">First</span> three-month draft scope · <span class="badge next">Next</span> added/updated for next implementation · <span class="badge confirm">To confirm</span> listed but not in three-month scope.</li>
+        </ul>
+      </section>
+
+      <!-- 2 -->
+      <section class="card" id="s2">
+        <h2>2. System Context and Users</h2>
+        <p>The PRBA platform integrates a React public/management frontend, an ASP.NET Core 8 REST API, Azure SQL Server as the domain system of record, Firebase Authentication for identity, Firestore for gallery metadata, and Cloud Storage for uploaded files.</p>
+
+        <div class="flow" aria-label="System data flow summary">
+          <span class="node">React + Vite<br />Public site · Admin · Role portals</span>
+          <span class="arrow">→</span>
+          <span class="node">ASP.NET Core 8 API<br />JWT authentication &amp; authorization</span>
+          <span class="arrow">→</span>
+          <span class="node">Azure SQL<br />Users · Orgs · Teams · Events · QR · News</span>
+        </div>
+        <div class="flow">
+          <span class="node">Firebase Authentication<br />ID token</span>
+          <span class="arrow">→</span>
+          <span class="node">API verifies + issues JWT (role)</span>
+          <span class="arrow">→</span>
+          <span class="node">Firestore / Cloud Storage<br />Gallery metadata &amp; files</span>
+        </div>
+
+        <h3>2.1 Users and Roles</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>User roles and responsibilities</caption>
+            <thead>
+              <tr><th>User</th><th>What they can do</th><th>Current implementation equivalent</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Super Administrator</strong></td>
+                <td>Manages the whole system and sees all records. Approves applications, manages accounts/roles, manages events, news, coaches, teams, QR codes and gallery; monitors activities and creates reports.</td>
+                <td>Existing <code>Admin</code> role (expand/migrate to <code>SuperAdmin</code> or map as transition alias).</td>
+              </tr>
+              <tr>
+                <td><strong>Organization Administrator</strong></td>
+                <td>Manages their own organization. Registers players, creates teams, assigns coaches, monitors memberships, and registers the organization/players for PRBA events.</td>
+                <td>Not implemented; current roles are Player, Coach, Admin.</td>
+              </tr>
+              <tr>
+                <td><strong>Coach / Trainer</strong></td>
+                <td>Manages assigned teams and players. Sets training schedules, records attendance, monitors performance.</td>
+                <td>Existing <code>Coach</code> role; management features pending.</td>
+              </tr>
+              <tr>
+                <td><strong>Player / Athlete</strong></td>
+                <td>Manages own profile. Views membership status, Digital Player ID, team, schedules, attendance, events.</td>
+                <td>Existing <code>Player</code> role; self-service pending.</td>
+              </tr>
+              <tr>
+                <td><strong>Public Visitor</strong></td>
+                <td>Views the public website without logging in and verifies QR codes.</td>
+                <td>Landing pages and <code>/verify</code> are public.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>Target role codes:</strong> <code>SuperAdmin</code>, <code>OrganizationAdmin</code>, <code>Coach</code>, <code>Player</code>. Public visitors are unauthenticated. Existing <code>Admin</code> accounts migrate to <code>SuperAdmin</code>; <code>Admin</code> may be treated as a temporary alias during transition.</p>
+
+        <h3>2.2 Role–Capability Matrix</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Capability</th><th>Super Admin</th><th>Organization Admin</th><th>Coach / Trainer</th><th>Player</th><th>Public</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>View public website and verify QR</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td>Log in and manage own profile</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+              <tr><td>Register an organization</td><td>Manage</td><td>Own org</td><td>No</td><td>No</td><td>Start application</td></tr>
+              <tr><td>Register players</td><td>Yes</td><td>Own org</td><td>No</td><td>Self</td><td>Start application</td></tr>
+              <tr><td>Review/approve applications</td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
+              <tr><td>Manage organization records &amp; documents</td><td>Yes</td><td>Own org</td><td>No</td><td>No</td><td>No</td></tr>
+              <tr><td>Manage coaches / assign to teams</td><td>Yes</td><td>Own org</td><td>No</td><td>No</td><td>No</td></tr>
+              <tr><td>Manage teams &amp; players</td><td>Yes</td><td>Own org</td><td>Assigned teams</td><td>No</td><td>No</td></tr>
+              <tr><td>Training schedules &amp; attendance</td><td>Oversight</td><td>View own org</td><td>Assigned teams</td><td>View own</td><td>No</td></tr>
+              <tr><td>Manage events / publish news</td><td>Yes</td><td>Register for events</td><td>No</td><td>View</td><td>View</td></tr>
+              <tr><td>Reports &amp; dashboard</td><td>All</td><td>Own org</td><td>Assigned teams</td><td>Own</td><td>No</td></tr>
+              <tr><td>Generate/register QR &amp; content</td><td>Yes</td><td>No (unless granted)</td><td>No</td><td>No</td><td>No</td></tr>
+              <tr><td>Manage gallery</td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>View</td></tr>
+              <tr><td>Manage accounts/roles</td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
+              <tr><td>View audit logs (if confirmed)</td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3 -->
+      <section class="card" id="s3">
+        <h2>3. Landing Page Features</h2>
+        <p>The landing page is the public website of PRBA. It provides information about the association and allows visitors to learn about Roll Ball in the Philippines, view real statistics and organizations, follow events and announcements, register or log in, contact PRBA, and verify QR codes.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Section</th><th>Required behavior</th><th>Target data source</th><th>Current baseline</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Home</strong></td><td>Main introduction/highlights; primary CTAs for registration, login, contact, QR verification.</td><td>Static + configuration</td><td>Existing hero carousel/header</td></tr>
+              <tr><td><strong>About PRBA</strong></td><td>Background, mission, vision, sport overview.</td><td>Static content</td><td>Existing About section</td></tr>
+              <tr><td><strong>PRBA Statistics</strong></td><td>Total registered organizations, players, coaches, and events from system records; updates automatically.</td><td>Public statistics API</td><td>Not data-backed; Dashboard uses <code>SITE_STATS</code></td></tr>
+              <tr><td><strong>Officers / Leadership</strong></td><td>PRBA officers and roles (retained from current site).</td><td>Static initially; management optional</td><td>Existing</td></tr>
+              <tr><td><strong>Organizations</strong></td><td>List of PRBA-affiliated organizations with public details.</td><td>Approved organizations API</td><td>Not present</td></tr>
+              <tr><td><strong>Events</strong></td><td>Upcoming and past events with date, location, description.</td><td>Events/Tournaments API</td><td>Static list in <code>EventSection</code></td></tr>
+              <tr><td><strong>Gallery</strong></td><td>Public gallery with accessible lightbox.</td><td>Gallery API (Firestore + Storage)</td><td>Static assets; Admin gallery uses API</td></tr>
+              <tr><td><strong>News &amp; Announcements</strong></td><td>Latest published news and official announcements.</td><td>News API</td><td>Static list in <code>NewSection</code></td></tr>
+              <tr><td><strong>Registration</strong></td><td>Access to organization and player registration forms.</td><td>Registration flows</td><td>Player registration form exists; organization flow pending</td></tr>
+              <tr><td><strong>Login</strong></td><td>Registered users access their accounts.</td><td>Existing login</td><td>Existing <code>/login</code></td></tr>
+              <tr><td><strong>Contact Us</strong></td><td>Contact details and inquiry form.</td><td>Contact API / configured destinations</td><td>Details/map exist; form pending</td></tr>
+              <tr><td><strong>Footer</strong></td><td>Brand, navigation, social links, legal text.</td><td>Static</td><td>Existing</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout gold">
+          <strong>Landing acceptance criteria:</strong> publishing/approving records updates landing sections without rebuilding the frontend; PRBA Statistics match the public statistics API; Registration, Login, Contact Us, and QR verification are reachable from the public site; all sections remain responsive and accessible.
+        </div>
+      </section>
+
+      <!-- 4 -->
+      <section class="card" id="s4">
+        <h2>4. Functional Requirements</h2>
+        <h3 id="s4-1">4.1 Accounts, Roles, Access, and Domain Features</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Code</th><th>Feature</th><th>What the system must do</th><th>Who uses it</th><th>Release</th><th>Current baseline</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>FR-01</strong></td><td>Login and accounts</td><td>Let registered users log in via Firebase (email/password or Google) and let the Super Administrator manage accounts (view, activate/deactivate, update role).</td><td>All registered users; Super Admin</td><td><span class="badge first">First</span></td><td>Login works; account management missing</td></tr>
+              <tr><td><strong>FR-02</strong></td><td>Roles and access</td><td>Show each user only what their role allows in UI and API. Roles: Super Admin, Organization Admin, Coach, Player.</td><td>All registered users</td><td><span class="badge first">First</span></td><td>Admin/Coach/Player roles exist; Organization Admin and fine-grained checks missing</td></tr>
+              <tr><td><strong>FR-03</strong></td><td>Organization registration</td><td>Accept registration forms and required documents from organizations.</td><td>Organizations; Super Admin reviews</td><td><span class="badge first">First</span></td><td>Not implemented</td></tr>
+              <tr><td><strong>FR-04</strong></td><td>Organization management</td><td>Store/update organization info and documents; approval status; public listing of approved organizations.</td><td>Super Admin, Organization Admin</td><td><span class="badge first">First</span></td><td>Not implemented</td></tr>
+              <tr><td><strong>FR-05</strong></td><td>Player registration</td><td>Let players register alone or through an organization, with required information and documents.</td><td>Players, Organization Admin</td><td><span class="badge first">First</span></td><td>Basic registration exists; org linkage and documents pending</td></tr>
+              <tr><td><strong>FR-06</strong></td><td>Player records</td><td>Store and update player information.</td><td>Super Admin, Org Admin, Player; Coach (view)</td><td><span class="badge first">First</span></td><td>Player entity exists; management UI pending</td></tr>
+              <tr><td><strong>FR-07</strong></td><td>Approval of applications</td><td>Super Admin reviews, approves, or rejects organization/player applications with recorded decision and reason.</td><td>Super Admin</td><td><span class="badge first">First</span></td><td>Not implemented</td></tr>
+              <tr><td><strong>FR-08</strong></td><td>Digital Player ID</td><td>Give each approved player a unique Player ID and show it digitally (including QR link to player record if adopted).</td><td>Player</td><td><span class="badge first">First</span></td><td>Not implemented</td></tr>
+              <tr><td><strong>FR-09</strong></td><td>Membership monitoring</td><td>Show membership status (Active/Expired/Pending) and expiration date.</td><td>Super Admin, Org Admin, Player</td><td><span class="badge first">First</span></td><td>Not implemented</td></tr>
+              <tr><td><strong>FR-10</strong></td><td>Coach management</td><td>Store coach information and assign coaches to teams.</td><td>Super Admin, Org Admin</td><td><span class="badge first">First</span></td><td>Coach entity exists; management pending</td></tr>
+              <tr><td><strong>FR-11</strong></td><td>Team management</td><td>Create teams and assign players to them.</td><td>Organization Admin, Coach</td><td><span class="badge first">First</span></td><td>Team entity exists; management pending</td></tr>
+              <tr><td><strong>FR-12</strong></td><td>Training schedules</td><td>Create and view training schedules.</td><td>Coach, Player (view)</td><td><span class="badge first">First</span></td><td>Not implemented</td></tr>
+              <tr><td><strong>FR-13</strong></td><td>Attendance</td><td>Record and view training attendance.</td><td>Coach, Player (view)</td><td><span class="badge first">First</span></td><td>Not implemented</td></tr>
+              <tr><td><strong>FR-14</strong></td><td>Player evaluation</td><td>Record and monitor player performance.</td><td>Coach</td><td><span class="badge confirm">To confirm</span></td><td>Not implemented</td></tr>
+              <tr><td><strong>FR-15</strong></td><td>Event management</td><td>Manage tournaments, clinics, and other events.</td><td>Super Admin; Player (view)</td><td><span class="badge first">First</span></td><td>Tournament model/CRUD exists; richer fields and UI pending</td></tr>
+              <tr><td><strong>FR-16</strong></td><td>Event registration</td><td>Register an organization or its players for PRBA events.</td><td>Organization Admin</td><td><span class="badge first">First</span></td><td>Not implemented</td></tr>
+              <tr><td><strong>FR-17</strong></td><td>News and announcements</td><td>Publish important PRBA news and announcements.</td><td>Super Admin</td><td><span class="badge first">First</span></td><td>Entity/controller exist; migration and UI pending</td></tr>
+              <tr><td><strong>FR-18</strong></td><td>Reports and dashboard</td><td>Show reports on organizations, players, memberships, and activities.</td><td>Super Admin</td><td><span class="badge first">First</span></td><td>Dashboard exists with static/demo data</td></tr>
+              <tr><td><strong>FR-19</strong></td><td>Audit logs</td><td>Record important actions done by users.</td><td>Super Admin</td><td><span class="badge confirm">To confirm</span></td><td>Not implemented</td></tr>
+              <tr><td><strong>FR-20</strong></td><td>Public website</td><td>Show Home, About PRBA, PRBA statistics, organizations, events, news, registration, and login.</td><td>Public Visitor</td><td><span class="badge first">First</span></td><td>Static landing; statistics/organizations missing</td></tr>
+              <tr><td><strong>FR-21</strong></td><td>Contact Us</td><td>Show PRBA contact details and an inquiry form.</td><td>Public Visitor</td><td><span class="badge first">First</span></td><td>Details/map exist; inquiry form/storage pending</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="s4-2">4.2 QR and Verification Requirements (Next Implementation)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Code</th><th>Feature</th><th>What the system must do</th><th>Who uses it</th><th>Release</th><th>Current baseline</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>FR-22</strong></td><td>QR generation &amp; content registration</td><td>Let Super Admin generate single/bulk QR codes, capture type-specific content details for each record/file, and register the QR with its content in the backend before it is valid.</td><td>Super Admin</td><td><span class="badge next">Next</span></td><td>Generation/registration exist without content fields</td></tr>
+              <tr><td><strong>FR-23</strong></td><td>Public QR content verification</td><td>When a QR is scanned, verify entity type + record identifier + security token match a registered record and display the registered content details.</td><td>Public Visitor, QR holder</td><td><span class="badge next">Next</span></td><td><code>/verify</code> shows validity only; API returns no content</td></tr>
+              <tr><td><strong>FR-24</strong></td><td>QR content schema &amp; validation</td><td>Define/enforce required content fields per entity type (e.g. <strong>Document: Recipient, Date, Subject</strong>) on client and server; store structured data with the QR record.</td><td>System (Super Admin inputs)</td><td><span class="badge next">Next</span></td><td>Not implemented</td></tr>
+              <tr><td><strong>FR-25</strong></td><td>Gallery management (existing feature, unify)</td><td>Super Admin uploads/views/deletes gallery images; public website shows the same managed gallery.</td><td>Super Admin, Public Visitor</td><td><span class="badge next">Next</span></td><td>Admin uses Firestore/Storage; public uses bundled assets</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5 -->
+      <section class="card" id="s5">
+        <h2>5. QR Content Verification Requirements <span class="badge next">Key Update</span></h2>
+
+        <h3>5.1 Purpose and Core Principles</h3>
+        <p>A PRBA QR code is not only an authenticity marker; it must also prove <strong>what the document or record actually contains</strong>. When an administrator generates a QR for a record or file, they enter the content details the QR is issued for. Those details are stored server-side with the QR record and returned only after a successful verification match.</p>
+        <ol>
+          <li><strong>Content is registered server-side.</strong> Content details are attached to the QR database record and are never embedded in the QR URL, preventing forgery by link editing.</li>
+          <li><strong>The QR URL stays minimal.</strong> It encodes only <code>/verify?type=&lt;entityType&gt;&amp;data=&lt;data&gt;&amp;token=&lt;token&gt;</code>.</li>
+          <li><strong>Verification checks all three identifiers</strong> (<code>entityType</code>, <code>data</code>, <code>securityToken</code>) together; a mismatched type fails.</li>
+          <li><strong>The verification page displays the verified content</strong> using human-readable labels for the entity type so the reader can compare it with the document/record in hand.</li>
+          <li><strong>Existing QR records stay valid.</strong> Legacy records without content verify successfully but show a notice that no additional content details were registered.</li>
+        </ol>
+
+        <h3 id="s5-2">5.2 Supported Entity Types and Content Fields</h3>
+        <p>The current QR generator supports seven entity types. Fields marked <strong>Required</strong> must be non-empty and are validated client- and server-side; optional fields are displayed when provided.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Entity type</th><th>Content field</th><th>Type</th><th>Required</th><th>Notes / example</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td rowspan="3"><strong>Document</strong><br /><code>document</code></td>
+                <td><strong>Recipient</strong></td><td>Text</td><td>Yes</td>
+                <td>Person or organization receiving the document, e.g. <code>Juan Dela Cruz</code></td>
+              </tr>
+              <tr>
+                <td><strong>Date</strong></td><td>Date</td><td>Yes</td>
+                <td>Date shown on the document; ISO <code>YYYY-MM-DD</code> on the wire, displayed readably (e.g. 20 December 2026)</td>
+              </tr>
+              <tr>
+                <td><strong>Subject</strong></td><td>Text</td><td>Yes</td>
+                <td>Subject/title of the document, e.g. <code>Certificate of Participation — PRBA National Games 2026</code></td>
+              </tr>
+              <tr>
+                <td rowspan="3"><strong>Certificate</strong><br /><code>certificate</code></td>
+                <td><strong>Recipient / Awardee</strong></td><td>Text</td><td>Yes</td><td>Name of the recipient</td>
+              </tr>
+              <tr><td><strong>Date Issued</strong></td><td>Date</td><td>Yes</td><td>Date the certificate was issued</td></tr>
+              <tr><td><strong>Subject / Title</strong></td><td>Text</td><td>Yes</td><td>Award, course, or certificate title</td></tr>
+              <tr>
+                <td rowspan="4"><strong>Member</strong><br /><code>member</code></td>
+                <td><strong>Full Name</strong></td><td>Text</td><td>Yes</td><td>Registered member's full name</td>
+              </tr>
+              <tr><td><strong>Membership Status</strong></td><td>Select</td><td>Yes</td><td><code>Active</code>, <code>Inactive</code>, or <code>Expired</code></td></tr>
+              <tr><td><strong>Organization / Team</strong></td><td>Text</td><td>No</td><td>Affiliated organization or team</td></tr>
+              <tr><td><strong>Valid Until</strong></td><td>Date</td><td>No</td><td>Membership expiry date, if applicable</td></tr>
+              <tr>
+                <td rowspan="4"><strong>Player</strong><br /><code>player</code></td>
+                <td><strong>Full Name</strong></td><td>Text</td><td>Yes</td><td>Registered player's full name</td>
+              </tr>
+              <tr><td><strong>Membership Status</strong></td><td>Select</td><td>Yes</td><td><code>Active</code>, <code>Inactive</code>, or <code>Expired</code></td></tr>
+              <tr><td><strong>Organization / Team</strong></td><td>Text</td><td>No</td><td>Affiliated organization or team</td></tr>
+              <tr><td><strong>Valid Until</strong></td><td>Date</td><td>No</td><td>Membership expiry date, if applicable</td></tr>
+              <tr>
+                <td rowspan="3"><strong>Coach</strong><br /><code>coach</code></td>
+                <td><strong>Full Name</strong></td><td>Text</td><td>Yes</td><td>Registered coach's full name</td>
+              </tr>
+              <tr><td><strong>Organization / Team</strong></td><td>Text</td><td>No</td><td>Assigned organization or team</td></tr>
+              <tr><td><strong>Role / Title</strong></td><td>Text</td><td>No</td><td>e.g. <code>Head Coach</code></td></tr>
+              <tr>
+                <td rowspan="4"><strong>Team</strong><br /><code>team</code></td>
+                <td><strong>Team Name</strong></td><td>Text</td><td>Yes</td><td>Official team name</td>
+              </tr>
+              <tr><td><strong>Organization</strong></td><td>Text</td><td>Yes</td><td>Organization the team belongs to</td></tr>
+              <tr><td><strong>Coach</strong></td><td>Text</td><td>No</td><td>Assigned coach's name</td></tr>
+              <tr><td><strong>Division / Season</strong></td><td>Text</td><td>No</td><td>e.g. <code>Open Division — 2026</code></td></tr>
+              <tr>
+                <td rowspan="3"><strong>Event</strong><br /><code>event</code></td>
+                <td><strong>Event Name</strong></td><td>Text</td><td>Yes</td><td>Official event name</td>
+              </tr>
+              <tr><td><strong>Date</strong></td><td>Date</td><td>Yes</td><td>Event date (or start date if range is needed)</td></tr>
+              <tr><td><strong>Location</strong></td><td>Text</td><td>Yes</td><td>Venue / city</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          <strong>Additional schema rules:</strong> the <code>data</code> value itself is the record/document reference and need not be duplicated in content; the server owns the schema per type and rejects unknown types/fields; text fields are trimmed, non-empty, max 200 characters (Subject/Title up to 300), and reject control characters; dates use strict <code>YYYY-MM-DD</code>; content schema is versioned via <code>contentVersion</code>.
+        </div>
+
+        <h3 id="s5-3">5.3 Admin QR Generation Experience</h3>
+        <ol>
+          <li>Admin selects an <strong>entity type</strong>; the form dynamically displays the required fields for that type (Document shows Recipient, Date, Subject).</li>
+          <li>Admin enters the record identifier (<code>data</code>) and content details. Single mode generates a secure random token (≥128 bits) client-side with <code>crypto</code>.</li>
+          <li>Admin may preview the QR, but unregistered previews are clearly marked and cannot be downloaded as a verified PRBA QR.</li>
+          <li>On registration the client sends identifiers <strong>and</strong> content; the backend validates against the schema and saves atomically.</li>
+          <li>Only after successful registration can the Admin download the QR image (or ZIP in bulk mode).</li>
+          <li><strong>Bulk mode:</strong> every item must have content details. The UI may offer shared default values for identical fields, otherwise per-item content is entered in a table or imported from a CSV template. Server validates per item and returns per-item success/failure.</li>
+          <li>Duplicate <code>data</code> values inside a batch or already in the database remain rejected with clear messages.</li>
+        </ol>
+
+        <h3>5.4 Storage Requirements</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Field</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>ContentJson</code></td><td>Stores validated, type-specific content payload as structured JSON (or equivalent).</td></tr>
+              <tr><td><code>ContentVersion</code></td><td>Schema version used at registration (initial <code>1</code>; legacy <code>0</code>).</td></tr>
+              <tr><td><code>CreatedAt</code></td><td>UTC timestamp when the QR was registered.</td></tr>
+              <tr><td><code>UpdatedAt</code></td><td>UTC timestamp of last metadata change (if editing is later allowed).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li>New registrations must include valid content; legacy rows may have <code>ContentJson = NULL</code> and remain verifiable.</li>
+          <li><code>Data</code> should be unique at the database level (in addition to app checks).</li>
+          <li>Content is immutable in this release: corrections require issuing a new QR code/record instead of silently changing what an issued QR verifies.</li>
+        </ul>
+
+        <h3 id="s5-5">5.5 Verification API Contract</h3>
+        <p><strong>Endpoint:</strong> <code>GET /api/qr/verify?entityType={type}&amp;data={data}&amp;token={token}</code> (public). A request is valid only when stored <code>Data</code>, <code>SecurityToken</code>, and <code>EntityType</code> (normalized case-insensitively to lowercase) all match the same record.</p>
+
+        <h4>Success response — <code>200 OK</code></h4>
+<pre><code>{
+  "valid": true,
+  "message": "QR code is valid.",
+  "record": {
+    "entityType": "document",
+    "data": "DOC-2026-0001",
+    "createdAt": "2026-12-25T08:00:00Z",
+    "contentVersion": 1,
+    "content": {
+      "recipient": "Juan Dela Cruz",
+      "date": "2026-12-20",
+      "subject": "Certificate of Participation — PRBA National Games 2026"
+    }
+  }
+}</code></pre>
+
+        <h4>Legacy success response (registered without content)</h4>
+<pre><code>{
+  "valid": true,
+  "message": "QR code is valid. No content details were registered for this code.",
+  "record": {
+    "entityType": "member",
+    "data": "MEM-2026-0001",
+    "createdAt": "2026-06-01T00:00:00Z",
+    "contentVersion": 0,
+    "content": null
+  }
+}</code></pre>
+
+        <h4>Failure responses</h4>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Situation</th><th>Status</th><th>Response expectation</th></tr></thead>
+            <tbody>
+              <tr><td>Missing <code>entityType</code>, <code>data</code>, or <code>token</code></td><td>400 Bad Request</td><td><code>{ "valid": false, "message": "Missing verification parameters." }</code></td></tr>
+              <tr><td>No matching record, token mismatch, or entity type mismatch</td><td>400 Bad Request</td><td><code>{ "valid": false, "message": "Invalid QR code or verification data mismatch." }</code> — do not reveal which field failed</td></tr>
+              <tr><td>Unexpected server failure</td><td>500 Internal Server Error</td><td><code>{ "message": "Internal Server Error" }</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout red">
+          <strong>Privacy rules:</strong> never return <code>securityToken</code>, <code>createdByEmail</code>, internal database IDs, or unrelated records. Return only registered content fields for the matched type. Verification is read-only and must not mutate the QR record.
+        </div>
+
+        <h3 id="s5-6">5.6 Public QR Verification Page (<code>/verify</code>)</h3>
+        <ol>
+          <li>Reads <code>type</code>, <code>data</code>, and <code>token</code> from the query string; missing parameters show an invalid/error state with a clear explanation.</li>
+          <li>Shows a loading state while checking and announces status to assistive technology.</li>
+          <li>On success shows: clear <strong>Verified Authentic</strong> confirmation; entity type label (e.g. Document), record/reference, registration date when available; a <strong>Verified Content</strong> section rendering each returned field with human-readable labels in schema order and readable dates; and a note that the content matches PRBA's registered record.</li>
+          <li>For legacy QR with no content, shows authenticity confirmation plus a clear notice that no additional content details were registered (no empty section).</li>
+          <li>On failure shows <strong>Verification Failed</strong> with the backend message and warning that the code may be invalid, altered, or revoked.</li>
+          <li>On network/server errors shows <strong>System Error</strong> with a retry-friendly message.</li>
+          <li>Long values wrap safely; all dynamic values are escaped by React; the page remains keyboard- and screen-reader-accessible and responsive.</li>
+        </ol>
+
+        <h3 id="s5-7">5.7 QR Acceptance Criteria</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Given / When / Then</th></tr></thead>
+            <tbody>
+              <tr><td><strong>QR-AC-01</strong></td><td><strong>Given</strong> Super Admin selects Document type, <strong>when</strong> the form appears, <strong>then</strong> Recipient, Date, and Subject are shown as required fields with clear labels and validation messages.</td></tr>
+              <tr><td><strong>QR-AC-02</strong></td><td><strong>Given</strong> valid document details, <strong>when</strong> Super Admin registers the QR, <strong>then</strong> backend stores identifiers + content payload and returns success.</td></tr>
+              <tr><td><strong>QR-AC-03</strong></td><td><strong>Given</strong> a registered document QR, <strong>when</strong> the public verify page loads with matching type, data, and token, <strong>then</strong> it shows Verified Authentic and the exact Recipient, Date, and Subject values.</td></tr>
+              <tr><td><strong>QR-AC-04</strong></td><td><strong>Given</strong> the same QR, <strong>when</strong> token is altered, <strong>then</strong> verification fails and no content details are shown.</td></tr>
+              <tr><td><strong>QR-AC-05</strong></td><td><strong>Given</strong> the QR was registered as <code>document</code>, <strong>when</strong> the URL claims <code>entityType=member</code>, <strong>then</strong> verification fails and no content is shown.</td></tr>
+              <tr><td><strong>QR-AC-06</strong></td><td><strong>Given</strong> empty required content or invalid date, <strong>when</strong> Super Admin submits, <strong>then</strong> client and server reject with field-specific messages and nothing is registered.</td></tr>
+              <tr><td><strong>QR-AC-07</strong></td><td><strong>Given</strong> a legacy QR with <code>content = null</code>, <strong>when</strong> verified with valid identifiers, <strong>then</strong> it verifies and shows the no-content notice.</td></tr>
+              <tr><td><strong>QR-AC-08</strong></td><td><strong>Given</strong> the verification response, <strong>then</strong> it excludes the security token, creator email, and unrelated personal data.</td></tr>
+              <tr><td><strong>QR-AC-09</strong></td><td><strong>Given</strong> bulk registration, <strong>when</strong> one item has invalid content, <strong>then</strong> that item is reported failed with reason while valid items follow documented batch behavior.</td></tr>
+              <tr><td><strong>QR-AC-10</strong></td><td><strong>Given</strong> any entity type other than Document, <strong>when</strong> verified, <strong>then</strong> its own required content fields display with type-appropriate labels.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 6 -->
+      <section class="card" id="s6">
+        <h2>6. Non-Functional Requirements</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Code</th><th>Quality</th><th>Requirement</th><th>Verification</th></tr></thead>
+            <tbody>
+              <tr><td><strong>NFR-01</strong></td><td>Easy to use</td><td>A first-time user can find the main pages without help; labels and navigation are clear and consistent.</td><td>Usability walkthrough</td></tr>
+              <tr><td><strong>NFR-02</strong></td><td>Speed</td><td>Each page opens within 3 seconds on a normal internet connection; common reads/verification complete promptly (target 1–2 seconds under normal load).</td><td>Performance checks / Lighthouse</td></tr>
+              <tr><td><strong>NFR-03</strong></td><td>Works on any screen</td><td>Pages display properly on phones, tablets, and computers.</td><td>Responsive checks</td></tr>
+              <tr><td><strong>NFR-04</strong></td><td>Security</td><td>Private pages require login; Firebase handles passwords securely; API enforces roles server-side; secrets not in source control; HTTPS in production.</td><td>Security review &amp; auth tests</td></tr>
+              <tr><td><strong>NFR-05</strong></td><td>Privacy</td><td>Personal info/documents visible only to authorized users; public QR verification returns only necessary content fields and never private account data.</td><td>Access-control and response inspection</td></tr>
+              <tr><td><strong>NFR-06</strong></td><td>Availability</td><td>Usable at any time except scheduled maintenance; database retries transient failures.</td><td>Monitoring / health endpoint</td></tr>
+              <tr><td><strong>NFR-07</strong></td><td>Easy to update</td><td>Content can be updated through the system/admin without rebuilding the frontend.</td><td>Content update test</td></tr>
+              <tr><td><strong>NFR-08</strong></td><td>Accessibility</td><td>Target WCAG 2.1 AA: keyboard operation, visible focus, labeled controls, semantic headings, contrast, alt text, accessible errors/status.</td><td>Keyboard/screen-reader + automated audits</td></tr>
+              <tr><td><strong>NFR-09</strong></td><td>Maintainability</td><td>Frontend passes build/lint; backend builds cleanly; DB changes via EF migrations; typed API models; critical logic tested.</td><td>CI build, lint, tests</td></tr>
+              <tr><td><strong>NFR-10</strong></td><td>Auditability</td><td>Important actions record actor, timestamp, and target.</td><td>Log/schema review</td></tr>
+              <tr><td><strong>NFR-11</strong></td><td>Compatibility</td><td>Current Chrome, Edge, Firefox, Safari on desktop and mobile.</td><td>Cross-browser spot checks</td></tr>
+              <tr><td><strong>NFR-12</strong></td><td>Discoverability</td><td>Public metadata/canonical/OG/Twitter tags, Admin noindex, <code>robots.txt</code>, <code>sitemap.xml</code>, correct SPA rewrites.</td><td>SEO/crawler checks</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 7 -->
+      <section class="card" id="s7">
+        <h2>7. Registration Process</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Code</th><th>Step</th><th>Organization registration</th><th>Player registration</th></tr></thead>
+            <tbody>
+              <tr><td><strong>RP-01</strong></td><td>Apply</td><td>Organization fills out the registration form with details and authorized representative information.</td><td>Player registers alone or through an organization.</td></tr>
+              <tr><td><strong>RP-02</strong></td><td>Send requirements</td><td>Submits required documents (letter of intent/recognition, officer list, valid contacts, other required attachments).</td><td>Submits personal information and required documents (valid ID, birth date, contacts, organization affiliation if any).</td></tr>
+              <tr><td><strong>RP-03</strong></td><td>Review</td><td>Super Administrator reviews the application and documents.</td><td>Super Administrator reviews the application and documents.</td></tr>
+              <tr><td><strong>RP-04</strong></td><td>Decision</td><td>Approved or rejected, with decision and reason recorded.</td><td>Approved or rejected, with decision and reason recorded.</td></tr>
+              <tr><td><strong>RP-05</strong></td><td>Result if approved</td><td>Organization can access its Organization Administrator account and manage the organization.</td><td>Player receives a unique Player ID and can access the Player account.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Registration Rules</h3>
+        <ul>
+          <li>Application statuses: <code>Draft</code> (optional), <code>Submitted</code>, <code>Under Review</code>, <code>Approved</code>, <code>Rejected</code> (and optionally <code>Needs Revision</code>).</li>
+          <li>Only a Super Administrator can approve or reject; every decision records reviewer, timestamp, and remarks.</li>
+          <li>Required documents are stored in secured cloud storage; access is restricted to authorized roles; metadata is stored in SQL.</li>
+          <li>Approved players receive a unique, non-reusable Player ID (e.g. <code>PRBA-P-2026-000001</code>) without collisions.</li>
+          <li>Memberships track status and expiration; expired memberships remain visible to authorized users but not shown as active.</li>
+          <li>All inputs are validated server-side; client validation is convenience only.</li>
+        </ul>
+        <div class="flow" aria-label="Registration workflow">
+          <span class="node">Apply</span><span class="arrow">→</span>
+          <span class="node">Submit docs</span><span class="arrow">→</span>
+          <span class="node">Super Admin review</span><span class="arrow">→</span>
+          <span class="node">Approve / Reject</span><span class="arrow">→</span>
+          <span class="node">Org account or Player ID</span>
+        </div>
+      </section>
+
+      <!-- 8 -->
+      <section class="card" id="s8">
+        <h2>8. Technology Stack and System Architecture</h2>
+        <h3>8.1 Final Technology Stack (Aligned with Current Architecture)</h3>
+        <p>The draft SRS listed Next.js, ASP.NET, Firebase Database, and left hosting blank. This updated SRS aligns with the actual repository and deployment documented in <code>docs/PROJECT_ARCHITECTURE.md</code>.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Part</th><th>Technology used</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Frontend</strong></td><td>React 19 + TypeScript + Vite 7</td><td>SPA with React Router 7, TanStack Query, Axios, Tailwind CSS, Radix/shadcn-style UI, Lucide, Firebase Web SDK. <em>Replaces the draft's Next.js.</em></td></tr>
+              <tr><td><strong>Backend</strong></td><td>ASP.NET Core 8 Web API (C#)</td><td>REST controllers, JWT Bearer auth, Swagger/OpenAPI, Mapster, EF Core 8.</td></tr>
+              <tr><td><strong>Primary database</strong></td><td>Azure SQL Server via EF Core</td><td>System of record for users, organizations, teams, events, training, attendance, QR, news. <em>The draft's Firebase database is retained for gallery metadata; SQL Server is the transactional store.</em></td></tr>
+              <tr><td><strong>Authentication</strong></td><td>Firebase Authentication + backend JWT</td><td>Firebase verifies identity; backend verifies ID token and issues a 2-hour PRBA JWT with user ID, email, and role.</td></tr>
+              <tr><td><strong>Gallery metadata</strong></td><td>Google Cloud Firestore</td><td><code>gallery_images</code> collection.</td></tr>
+              <tr><td><strong>File storage</strong></td><td>Firebase / Google Cloud Storage</td><td>Gallery images today; planned for organization/player documents and other uploads.</td></tr>
+              <tr><td><strong>QR image rendering</strong></td><td>Third-party QR service (<code>api.qrserver.com</code>) currently</td><td>Consider local QR library in later hardening.</td></tr>
+              <tr><td><strong>Hosting</strong></td><td>Vercel (frontend) + Azure Web App (backend)</td><td>Azure SQL Server; Google/Firebase cloud services.</td></tr>
+              <tr><td><strong>CI/CD &amp; containers</strong></td><td>GitHub Actions; .NET 8 multi-stage Dockerfile</td><td>Backend build and deploy workflows; container exposes port 8080.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>8.2 Architecture Overview</h3>
+        <ul>
+          <li><strong>Presentation layer (client):</strong> public landing site, auth pages, multi-step registration, public QR verification, protected Admin/role portals.</li>
+          <li><strong>API layer (server):</strong> REST controllers, JWT auth middleware, role authorization, rate limiting on health endpoint.</li>
+          <li><strong>Service/repository layer:</strong> authentication token issuance and member service use services/repositories; new features follow this separation where rules are non-trivial.</li>
+          <li><strong>Data layer:</strong> EF Core <code>AppDbContext</code> for SQL; Firestore/Cloud Storage singletons for gallery and document storage.</li>
+        </ul>
+
+        <h3>8.3 Configuration &amp; Environment</h3>
+        <ul>
+          <li><strong>Frontend env vars:</strong> <code>VITE_API_URL</code>, <code>VITE_CLIENT_URL</code>, and Firebase web config variables (<code>VITE_FIREBASE_API_KEY</code>, <code>VITE_FIREBASE_AUTH_DOMAIN</code>, <code>VITE_FIREBASE_PROJECT_ID</code>, <code>VITE_FIREBASE_STORAGE_BUCKET</code>, <code>VITE_FIREBASE_MESSAGING_SENDER_ID</code>, <code>VITE_FIREBASE_APP_ID</code>, <code>VITE_FIREBASE_MEASUREMENT_ID</code>).</li>
+          <li><strong>Backend config:</strong> SQL connection string, Firebase admin credential, Firebase project ID, JWT key/issuer/audience, <code>PING_SECRET</code>. Production secrets must come from environment variables or a secret manager, not committed <code>appsettings.json</code>.</li>
+          <li><strong>CORS:</strong> allow <code>http://localhost:8080</code>, <code>http://localhost:5173</code>, and <code>https://phrollball.vercel.app</code>, with required headers/methods and credentials support.</li>
+        </ul>
+      </section>
+
+      <!-- 9 -->
+      <section class="card" id="s9">
+        <h2>9. Data Model and Database Design</h2>
+        <h3>9.1 Existing Entities (Baseline)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Entity / Store</th><th>Key fields / notes</th></tr></thead>
+            <tbody>
+              <tr><td><code>User</code> (TPH: Player, Coach, Admin)</td><td>UserID (Firebase UID), email, contact number, name parts, full name (derived), birth date, address, sex, educational attainment, profile image URL, nationality, occupation, other sports, role, registration date, optional team assignment</td></tr>
+              <tr><td><code>Admin</code>, <code>Player</code>, <code>Coach</code></td><td>Role subclasses/derived entities; legacy <code>Admins</code> table exists and needs reconciliation with the User hierarchy</td></tr>
+              <tr><td><code>Team</code></td><td>Team ID, name, coach, creation date, wins/losses/matches/score/fouls, players, match/tournament links</td></tr>
+              <tr><td><code>Match</code>, <code>MatchTeam</code></td><td>Match date, duration, teams and scores</td></tr>
+              <tr><td><code>Tournament</code>, <code>TournamentTeam</code></td><td>Tournament name/type/location/duration/dates; team standings</td></tr>
+              <tr><td><code>QrCode</code></td><td><code>SecurityToken</code> (key), <code>EntityType</code>, <code>Data</code>, <code>CreatedByEmail</code></td></tr>
+              <tr><td><code>News</code></td><td>Headline, body, created/updated timestamps — not yet in current migration snapshot</td></tr>
+              <tr><td><code>gallery_images</code> (Firestore)</td><td>Image URL, storage path, uploader, timestamp, byte size, MIME type</td></tr>
+              <tr><td>Cloud Storage</td><td><code>gallery/&lt;guid&gt;&lt;extension&gt;</code> objects</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>9.2 Target Data Model Changes</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Entity</th><th>Change / new fields</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>User</code></td><td>Canonical roles <code>SuperAdmin</code>, <code>OrganizationAdmin</code>, <code>Coach</code>, <code>Player</code>; add <code>OrganizationID</code> nullable FK; add <code>MembershipStatus</code>, <code>MembershipExpiresAt</code>, unique nullable <code>PlayerNumber</code>; migrate existing <code>Admin</code> → <code>SuperAdmin</code>.</td><td>Role expansion, org ownership, membership, Digital Player ID</td></tr>
+              <tr><td><code>Organization</code> <em>(new)</em></td><td>OrganizationID, name, acronym, address, contact email/phone, status (Pending/Approved/Rejected/Inactive), timestamps, approved by/at.</td><td>Organization records &amp; public directory</td></tr>
+              <tr><td><code>Application</code> <em>(new)</em></td><td>ApplicationID, type (Organization/Player), applicant user/org reference, status, submitted/reviewed timestamps, reviewed by, remarks.</td><td>Registration review &amp; approval</td></tr>
+              <tr><td><code>Document</code> / <code>ApplicationDocument</code> <em>(new)</em></td><td>DocumentID, application/owner reference, document type, original filename, storage path/URL, uploaded by/at.</td><td>Required application documents</td></tr>
+              <tr><td><code>Team</code></td><td>Add <code>OrganizationID</code> FK; keep coach/player assignments.</td><td>Organization-managed teams</td></tr>
+              <tr><td><code>TrainingSession</code> <em>(new)</em></td><td>Session ID, team ID, coach ID, title/description, date/time, location, notes.</td><td>Training schedules</td></tr>
+              <tr><td><code>AttendanceRecord</code> <em>(new)</em></td><td>Attendance ID, session ID, player ID, status (Present/Absent/Excused), recorded by/at.</td><td>Attendance</td></tr>
+              <tr><td><code>Event</code> (extend <code>Tournament</code>)</td><td>Event type (tournament/clinic/other), start/end date, location, description, status/published flag; keep team links.</td><td>Public events &amp; management</td></tr>
+              <tr><td><code>EventRegistration</code> <em>(new)</em></td><td>Registration ID, event ID, organization ID, status, registered by/at; optional player list.</td><td>Event registration</td></tr>
+              <tr><td><code>News</code></td><td>Publish status, published at, author; add migration.</td><td>Public news &amp; announcements</td></tr>
+              <tr><td><code>ContactInquiry</code> <em>(new)</em></td><td>Inquiry ID, name, email, subject, message, created at, status.</td><td>Contact Us form</td></tr>
+              <tr><td><code>QrCode</code></td><td>Add <code>ContentJson</code> (validated structured payload), <code>ContentVersion</code>, <code>CreatedAt</code>, <code>UpdatedAt</code>; unique index on <code>Data</code>.</td><td><strong>QR content verification key feature</strong></td></tr>
+              <tr><td><code>AuditLog</code> <em>(if FR-19 confirmed)</em></td><td>Log ID, actor user ID, action, entity type, entity ID, details, timestamp.</td><td>Accountability</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>9.3 Key Relationships</h3>
+        <ul>
+          <li><code>Organization</code> 1 → many <code>User</code>, <code>Team</code>, <code>Application</code>, <code>EventRegistration</code>.</li>
+          <li><code>User</code> 1 → many <code>Application</code>, <code>AttendanceRecord</code>; <code>Application</code> 1 → many <code>ApplicationDocument</code>.</li>
+          <li><code>Team</code> 1 → many <code>User</code> (players and coach), <code>TrainingSession</code>; <code>TrainingSession</code> 1 → many <code>AttendanceRecord</code>.</li>
+          <li><code>Event</code> 1 → many <code>EventRegistration</code>, teams; <code>QrCode</code> stores its content payload.</li>
+        </ul>
+
+        <h3>9.4 Migration and Data Integrity Notes</h3>
+        <ul>
+          <li>Use EF Core migrations for every SQL change; never rely on manual production edits.</li>
+          <li>The current migration snapshot does not include a <code>News</code> table; add the missing migration and verify all entities are covered.</li>
+          <li>Reconcile the legacy <code>Admins</code> table/<code>DbSet&lt;Admin&gt;</code> with the unified <code>User</code> hierarchy.</li>
+          <li>Add database constraints/indexes for unique values (<code>Users.PlayerNumber</code>, <code>QrCodes.Data</code>, <code>Organizations.Name</code>, appropriate email uniqueness) and deliberate FK delete behavior.</li>
+          <li><code>QrCode.ContentJson</code> stores validated JSON; keep <code>ContentVersion</code> for future evolution; use UTC timestamps.</li>
+        </ul>
+      </section>
+
+      <!-- 10 -->
+      <section class="card" id="s10">
+        <h2>10. API and Interface Requirements</h2>
+        <h3>10.1 Existing Endpoints (Baseline)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Area</th><th>Method &amp; Route</th><th>Auth</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>Auth</td><td><code>POST /api/auth/login</code></td><td>Public (Firebase ID token)</td><td>Verify Firebase token, issue PRBA JWT</td></tr>
+              <tr><td>User</td><td><code>POST /api/user/register</code></td><td>Public</td><td>Create Player/Coach account</td></tr>
+              <tr><td>Member</td><td><code>GET /api/member/{id}</code></td><td>Public (to review)</td><td>Fetch member by ID</td></tr>
+              <tr><td>Role</td><td><code>PUT /api/role/assign</code></td><td><span class="danger">Public currently — must harden</span></td><td>Assign role</td></tr>
+              <tr><td>News</td><td><code>GET /api/news</code>, <code>GET /api/news/{id}</code></td><td>Public</td><td>Read news</td></tr>
+              <tr><td>News</td><td><code>POST /api/news/create</code>, <code>PATCH /api/news/update/{id}</code>, <code>DELETE /api/news/delete/{id}</code></td><td><span class="danger">Public currently — must require SuperAdmin</span></td><td>Manage news</td></tr>
+              <tr><td>Tournament</td><td><code>GET /api/tournament/all</code></td><td>Public</td><td>List tournaments/events</td></tr>
+              <tr><td>Tournament</td><td><code>POST /create</code>, <code>PATCH /update/{id}</code>, <code>DELETE /delete/{id}</code></td><td><span class="danger">Public currently — must require SuperAdmin</span></td><td>Manage tournaments/events</td></tr>
+              <tr><td>Gallery</td><td><code>GET /api/gallery/a</code></td><td>Public</td><td>List gallery images</td></tr>
+              <tr><td>Gallery</td><td><code>POST /api/gallery/upload</code>, <code>POST /api/gallery/delete-bulk</code></td><td>Admin</td><td>Upload/delete gallery images</td></tr>
+              <tr><td>QR</td><td><code>POST /api/qr/register</code>, <code>POST /api/qr/register-bulk</code></td><td>Admin</td><td>Register single/bulk QR codes</td></tr>
+              <tr><td>QR</td><td><code>GET /api/qr/verify</code></td><td>Public</td><td>Verify QR identifiers (extend with content)</td></tr>
+              <tr><td>Test</td><td><code>GET /api/test</code></td><td>Public (development)</td><td>Connectivity check</td></tr>
+              <tr><td>Health</td><td><code>GET /health</code></td><td>Shared secret header <code>X-Ping-Secret</code></td><td>Health check (rate limited)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>10.2 New / Updated Endpoints (Target)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Area</th><th>Suggested route</th><th>Auth</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>Public statistics</td><td><code>GET /api/public/stats</code></td><td>Public</td><td>Approved orgs, players, coaches, published events counts</td></tr>
+              <tr><td>Public organizations</td><td><code>GET /api/public/organizations</code></td><td>Public</td><td>Approved orgs for landing page</td></tr>
+              <tr><td>Public events</td><td><code>GET /api/events</code> (or extend tournament)</td><td>Public</td><td>Published events</td></tr>
+              <tr><td>Public news</td><td><code>GET /api/news</code> (published only)</td><td>Public</td><td>Published news/announcements</td></tr>
+              <tr><td>Contact</td><td><code>POST /api/contact/inquiries</code></td><td>Public (rate limited)</td><td>Submit inquiry</td></tr>
+              <tr><td>Applications</td><td><code>POST /api/applications</code>; review endpoints</td><td>Public create; SuperAdmin review</td><td>Application workflow</td></tr>
+              <tr><td>Organizations</td><td><code>GET/POST/PUT /api/organizations</code></td><td>SuperAdmin / OrgAdmin (own)</td><td>Organization &amp; document management</td></tr>
+              <tr><td>Players</td><td><code>GET/POST/PUT /api/players</code></td><td>Role-scoped</td><td>Player records</td></tr>
+              <tr><td>Teams</td><td><code>GET/POST/PUT /api/teams</code></td><td>SuperAdmin / OrgAdmin / Coach scope</td><td>Teams &amp; assignments</td></tr>
+              <tr><td>Training/attendance</td><td><code>/api/training-sessions</code>, <code>/api/attendance</code></td><td>Coach / authorized roles</td><td>Schedules &amp; attendance</td></tr>
+              <tr><td>Event registration</td><td><code>POST /api/events/{id}/registrations</code></td><td>OrganizationAdmin</td><td>Register org/players</td></tr>
+              <tr><td>Reports</td><td><code>GET /api/reports/summary</code></td><td>SuperAdmin</td><td>Dashboard/report aggregates</td></tr>
+              <tr><td>QR verify (updated)</td><td><code>GET /api/qr/verify?entityType=&amp;data=&amp;token=</code></td><td>Public</td><td>Return matching record with verified content</td></tr>
+              <tr><td>QR register (updated)</td><td><code>POST /api/qr/register</code>, <code>/register-bulk</code></td><td>SuperAdmin/Admin</td><td>Accept &amp; validate content payload</td></tr>
+              <tr><td>Gallery (public)</td><td><code>GET /api/gallery/a</code></td><td>Public</td><td>Unify public gallery with stored metadata</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>10.3 QR Registration Request Contract (Updated)</h3>
+<pre><code>POST /api/qr/register   (Admin / SuperAdmin)
+
+{
+  "entityType": "document",
+  "data": "DOC-2026-0001",
+  "securityToken": "&lt;random 32-char hex token&gt;",
+  "createdByEmail": "admin@example.com",
+  "content": {
+    "recipient": "Juan Dela Cruz",
+    "date": "2026-12-20",
+    "subject": "Certificate of Participation — PRBA National Games 2026"
+  }
+}</code></pre>
+<pre><code>POST /api/qr/register-bulk   (Admin / SuperAdmin)
+
+{
+  "items": [
+    {
+      "entityType": "certificate",
+      "data": "CERT-LRBFC-2026-001",
+      "securityToken": "&lt;token&gt;",
+      "createdByEmail": "admin@example.com",
+      "content": {
+        "recipient": "Maria Santos",
+        "dateIssued": "2026-06-27",
+        "subject": "Luzon Roll Ball Friendship Cup 2026 — Participant"
+      }
+    }
+  ]
+}</code></pre>
+        <ul>
+          <li>Validation errors return <code>400 Bad Request</code> with a clear message indicating the failed field/item; bulk responses report per-item success/error.</li>
+          <li><code>createdByEmail</code> is stored for audit but never returned publicly.</li>
+          <li>Server validates content schema, date format, required fields, lengths, and entity type; duplicate and max batch size (500) rules remain.</li>
+          <li>Enforce authorization on single and bulk endpoints. Supporting payload-less registration should only be deliberate and clearly documented.</li>
+        </ul>
+        <h3>10.4 Standard Response Behavior</h3>
+        <ul>
+          <li>Use appropriate status codes (<code>200</code>, <code>201</code>, <code>400</code>, <code>401</code>, <code>403</code>, <code>404</code>, <code>409</code>, <code>429</code>, <code>500</code>).</li>
+          <li>Use consistent JSON error shapes; never expose stack traces or internal exception messages in production.</li>
+          <li>Use UTC ISO-8601 timestamps; date-only fields use <code>YYYY-MM-DD</code>.</li>
+        </ul>
+      </section>
+
+      <!-- 11 -->
+      <section class="card" id="s11">
+        <h2>11. Security, Privacy, and Compliance</h2>
+        <ol>
+          <li><strong>Authentication:</strong> Firebase establishes identity; backend verifies Firebase ID tokens with the Admin SDK before issuing PRBA JWTs; backend never stores passwords.</li>
+          <li><strong>Authorization:</strong> every protected endpoint enforces roles and ownership on the server (client route guards are not a security boundary).
+            <ul>
+              <li><strong>Super Admin only:</strong> application review, account/role management, news publishing, event management, org/user management, reports, QR registration, gallery writes, audit logs.</li>
+              <li><strong>Organization Admin:</strong> own organization's players, teams, coaches, event registrations.</li>
+              <li><strong>Coach:</strong> assigned teams, training sessions, attendance.</li>
+              <li><strong>Player:</strong> own profile, membership, Digital Player ID, schedules, attendance.</li>
+            </ul>
+          </li>
+          <li><strong>Existing gaps to close:</strong> role assignment, news writes, tournament writes, and user registration lack role protection; registration trusts client-supplied UID/profile; secrets live in <code>appsettings.json</code>; fix before expanding features.</li>
+          <li><strong>JWT handling:</strong> tokens expire after 2 hours; client validates expiry on load and periodically; consider safer storage (httpOnly cookie or in-memory + refresh) and key rotation.</li>
+          <li><strong>QR content privacy:</strong> verification is public by design, so only fields required to verify the document/record may be stored in the public content payload; never include creator email, internal IDs, or confidential personal data.</li>
+          <li><strong>Document and upload security:</strong> restrict file types/sizes, controlled storage paths, authorized access/signed URLs where appropriate, validate filenames/content types, never allow arbitrary execution.</li>
+          <li><strong>Transport and secrets:</strong> enforce HTTPS in production; move DB, Firebase, JWT, and health secrets to environment variables or a secret manager; rotate historically committed credentials.</li>
+          <li><strong>Input/output safety:</strong> validate server-side, parameterize queries with EF Core, rely on React escaping, guard against XSS/injection/CSRF/open redirects.</li>
+          <li><strong>Rate limiting and monitoring:</strong> protect public writes (registration, contact inquiries, QR verification) with sensible rate limits/logging; retain health-check rate limiting.</li>
+          <li><strong>Audit and monitoring:</strong> log significant admin actions (actor, timestamp, target); monitor errors and health.</li>
+          <li><strong>Privacy alignment:</strong> least privilege, minimal collection, retention/deactivation procedures aligned with Philippine Data Privacy Act (RA 10173) principles.</li>
+          <li><strong>Dependencies:</strong> keep packages updated/audited; remove debug test endpoints from production exposure.</li>
+        </ol>
+      </section>
+
+      <!-- 12 -->
+      <section class="card" id="s12">
+        <h2>12. Acceptance Criteria and Traceability</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Requirement</th><th>Current anchor</th><th>Target area</th><th>Verification</th></tr></thead>
+            <tbody>
+              <tr><td>FR-01 / FR-02 Accounts &amp; roles</td><td><code>AuthController</code>, <code>AuthenticationService</code>, Firebase login, <code>ProtectedRoute</code></td><td>Expand roles, authz policies, account management</td><td>Login/role tests per role</td></tr>
+              <tr><td>FR-03 / FR-04 Organizations</td><td>—</td><td>Organization/application endpoints, admin &amp; org portal</td><td>Application workflow tests</td></tr>
+              <tr><td>FR-05 / FR-06 / FR-07 Player registration &amp; approval</td><td><code>UserController</code>, <code>Register.tsx</code>, <code>User</code> entity</td><td>Applications, documents, review UI</td><td>End-to-end registration test</td></tr>
+              <tr><td>FR-08 / FR-09 Player ID &amp; membership</td><td>—</td><td>Player ID generation, membership fields/UI</td><td>Player sees ID/status/expiry</td></tr>
+              <tr><td>FR-10 / FR-11 Coaches &amp; teams</td><td><code>Coach</code>, <code>Team</code> models</td><td>Management APIs/UI</td><td>Assignment tests</td></tr>
+              <tr><td>FR-12 / FR-13 Training &amp; attendance</td><td>—</td><td>New entities/endpoints/UI</td><td>Schedule + attendance tests</td></tr>
+              <tr><td>FR-14 Player evaluation</td><td>—</td><td>Confirm scope first</td><td>To confirm</td></tr>
+              <tr><td>FR-15 / FR-16 Events &amp; registration</td><td><code>Tournament</code> model/controller</td><td>Event extensions, event registration</td><td>Event + registration tests</td></tr>
+              <tr><td>FR-17 News</td><td><code>News</code> model/controller</td><td>Migration, publishing API/UI, public news</td><td>Publish → appears on landing</td></tr>
+              <tr><td>FR-18 Reports &amp; dashboard</td><td>Admin Dashboard, <code>SITE_STATS</code></td><td>Real aggregate APIs</td><td>Counts match database</td></tr>
+              <tr><td>FR-19 Audit logs</td><td>—</td><td>Confirm scope; add logging</td><td>To confirm</td></tr>
+              <tr><td>FR-20 Landing pages</td><td>Static landing, <code>/verify</code></td><td>Data-backed sections &amp; statistics</td><td>Landing content checks</td></tr>
+              <tr><td>FR-21 Contact Us</td><td><code>ContactSection</code> (no form)</td><td>Inquiry API/UI</td><td>Submit → stored → visible to admin</td></tr>
+              <tr><td>FR-22 / FR-24 QR generation &amp; content schema</td><td><code>GenerateQr.tsx</code>, <code>QrController</code></td><td>Content UI + server validation + storage</td><td>QR-AC-01/02/06/09</td></tr>
+              <tr><td>FR-23 QR content verification</td><td><code>VerifyQr.tsx</code>, <code>GET /api/qr/verify</code></td><td>Content verification endpoint + UI</td><td>QR-AC-03/04/05/07/08/10</td></tr>
+              <tr><td>FR-25 Gallery unification</td><td><code>Gallery.tsx</code>, <code>GallerySection.tsx</code></td><td>Public gallery uses stored images</td><td>Upload → appears publicly</td></tr>
+              <tr><td>NFR-01..NFR-12</td><td>Architecture baseline</td><td>Cross-cutting</td><td>Audits, builds, tests</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Definition of Done (Per Feature)</h3>
+        <ul>
+          <li>Frontend build (<code>npm run build</code>) and lint (<code>npm run lint</code>) pass; backend build passes.</li>
+          <li>New/changed APIs validate input and enforce authorization server-side.</li>
+          <li>Database changes delivered via EF Core migrations and verified on a fresh database.</li>
+          <li>UI is responsive and accessible (keyboard, labels, focus, errors).</li>
+          <li>Manual and automated tests (where present) pass: happy path, validation failure, unauthorized access, edge cases.</li>
+          <li>Documentation (architecture, Swagger descriptions, SRS if changed) updated.</li>
+          <li>No secrets or sensitive data committed or exposed in public API responses.</li>
+        </ul>
+      </section>
+
+      <!-- 13 -->
+      <section class="card" id="s13">
+        <h2>13. Current Implementation Baseline and Gap Analysis</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Area</th><th>Current state</th><th>Gap to close</th></tr></thead>
+            <tbody>
+              <tr><td>Public landing</td><td>Static hero/about/officers/events/gallery/news/contact</td><td>Backend-driven stats, organizations, events, news, gallery, contact form, registration links</td></tr>
+              <tr><td>Authentication</td><td>Firebase login → backend JWT; client guards and expiry</td><td>Role expansion; backend hardening; account management; registration redirect</td></tr>
+              <tr><td>Member registration</td><td>4-step player form creates Firebase + backend user</td><td>Org registration, docs, application workflow, approval, Player ID, membership fields</td></tr>
+              <tr><td>Roles</td><td><code>Admin</code>, <code>Coach</code>, <code>Player</code></td><td>Add <code>SuperAdmin</code>, <code>OrganizationAdmin</code>; scope access by org/team/ownership</td></tr>
+              <tr><td>Sports management</td><td>SQL entities for Teams/Matches/Tournaments/junctions; minimal controllers</td><td>Management APIs/UI, training, attendance, event registrations</td></tr>
+              <tr><td>News</td><td>Model/controller exist; admin screen hidden; table missing in snapshot</td><td>Migration, publishing workflow/UI, public data</td></tr>
+              <tr><td>Dashboard / Reports</td><td>Static <code>SITE_STATS</code> + demo members</td><td>Real aggregates/report APIs; connect member directory</td></tr>
+              <tr><td>Gallery</td><td>Admin gallery uses Firestore/Storage; public uses bundled assets; legacy component remains</td><td>Unify public gallery with stored data; clean up legacy component</td></tr>
+              <tr><td>QR</td><td>Single/bulk generation + registration; verify checks data/token and returns message only; third-party QR image API</td><td>Type-specific content fields, persistence, validation, content response/UI, entity-type matching, legacy handling; consider local QR</td></tr>
+              <tr><td>Contact</td><td>Details/social/map only</td><td>Inquiry form + backend storage/notification</td></tr>
+              <tr><td>Security</td><td>Admin auth on gallery writes and QR register; several write endpoints open; secrets in config; JWT in localStorage</td><td>Full authorization, secret management, validation, tests, safer token storage</td></tr>
+              <tr><td>Tests / CI</td><td>GitHub Actions backend build/deploy; no automated tests</td><td>Add backend/frontend tests and CI test steps</td></tr>
+              <tr><td>A11y / SEO</td><td>Previous QA fixes; metadata/robots/sitemap present</td><td>Maintain and extend for new pages/dynamic content</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 14 -->
+      <section class="card" id="s14">
+        <h2>14. Release Plan and Milestones</h2>
+        <h3>Phase 0 — Foundation and Hardening (prerequisite)</h3>
+        <ul>
+          <li>Move secrets to environment/secret manager and rotate exposed credentials.</li>
+          <li>Add baseline tests and update CI.</li>
+          <li>Authorize/validate existing endpoints (User, Role, News, Tournament).</li>
+          <li>Add missing News migration; reconcile legacy Admins model/table.</li>
+          <li>Fix registration completion/session flow.</li>
+        </ul>
+        <h3>Phase 1 — Accounts, Organizations, Registration &amp; Approvals (FR-01..FR-07)</h3>
+        <ul>
+          <li>Role expansion (<code>SuperAdmin</code>, <code>OrganizationAdmin</code>) + JWT claims.</li>
+          <li>Organization entity/profile/document uploads.</li>
+          <li>Player self-registration and org-sponsored registration.</li>
+          <li>Application submission, review, approve/reject workflow with audit fields.</li>
+        </ul>
+        <h3>Phase 2 — Membership, Digital Player ID, Teams, Training, Attendance (FR-08..FR-13; FR-14 if confirmed)</h3>
+        <ul>
+          <li>Unique Player ID + Digital Player ID view; membership status/expiry.</li>
+          <li>Coach management/assignment; team management/player assignment.</li>
+          <li>Training schedules + attendance; role-scoped portals.</li>
+        </ul>
+        <h3>Phase 3 — Events, News, Reports &amp; Dynamic Public Site (FR-15..FR-21, FR-25)</h3>
+        <ul>
+          <li>Event extensions + registrations; News migration/publishing/admin UI.</li>
+          <li>Reports/dashboard aggregates + public statistics API.</li>
+          <li>Data-backed landing sections, contact inquiry form, unified public gallery.</li>
+        </ul>
+        <h3>Phase 4 — QR Content Verification (FR-22..FR-24) <span class="badge next">Key Update</span></h3>
+        <ul>
+          <li>Extend <code>QrCode</code> + migration (<code>ContentJson</code>, <code>ContentVersion</code>, timestamps, unique <code>Data</code>).</li>
+          <li>Define/implement server-side schemas and validators for all entity types (Document requires Recipient, Date, Subject).</li>
+          <li>Update single/bulk registration endpoints to validate/store content.</li>
+          <li>Update verify endpoint to match type+data+token, return safe content, preserve legacy behavior.</li>
+          <li>Update Admin Generate QR UI with dynamic content fields, validation, and bulk content handling.</li>
+          <li>Update public <code>/verify</code> page to display type-specific verified content accessibly.</li>
+          <li>Complete QR-AC-01..10 and security tests.</li>
+        </ul>
+        <h3>Phase 5 — Optional Confirmations and Polish</h3>
+        <ul>
+          <li>FR-14 and FR-19 if confirmed; local QR library; safer token storage; expanded tests/audits; update architecture doc.</li>
+        </ul>
+      </section>
+
+      <!-- 15 -->
+      <section class="card" id="s15">
+        <h2>15. Open Questions and Items to Confirm</h2>
+        <ol>
+          <li><strong>Stack confirmation:</strong> confirm this SRS follows the actual repository stack (React + Vite, ASP.NET Core, SQL Server + Firebase services) rather than the draft's Next.js/Firebase Database line items.</li>
+          <li><strong>Role naming:</strong> migrate existing <code>Admin</code> → <code>SuperAdmin</code> in DB/claims, or retain <code>Admin</code> as alias? (Recommendation: migrate, with temporary alias.)</li>
+          <li><strong>FR-14 Player evaluation:</strong> criteria, rating scale, viewers.</li>
+          <li><strong>FR-19 Audit logs:</strong> events, detail level, retention, required UI.</li>
+          <li><strong>Organization requirements:</strong> exact required documents, validation, renewal/re-approval.</li>
+          <li><strong>Membership rules:</strong> expiry duration, renewal, grace periods, status transitions.</li>
+          <li><strong>Digital Player ID:</strong> ID format, card design, QR inclusion, offline saving/printing.</li>
+          <li><strong>File storage:</strong> confirm Google Cloud Storage for documents/certificates, size/type limits, retention/deletion.</li>
+          <li><strong>Bulk QR content:</strong> preferred per-item content entry (editable table vs CSV template).</li>
+          <li><strong>QR content immutability:</strong> confirm corrections require a new QR (recommended) or define edit authorization/audit.</li>
+          <li><strong>QR privacy:</strong> confirm exact public fields for each entity type (especially member/player/coach personal details).</li>
+          <li><strong>Notifications:</strong> email/SMS needs and provider for decisions, registrations, expiry reminders.</li>
+          <li><strong>Hosting/domains:</strong> confirm production domains and hosting (Vercel frontend + Azure Web App backend).</li>
+          <li><strong>Retention/privacy:</strong> retention/deletion policy for rejected applications, documents, and contact inquiries (RA 10173).</li>
+        </ol>
+      </section>
+
+      <!-- 16 -->
+      <section class="card" id="s16">
+        <h2>16. Glossary</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>PRBA</strong></td><td>Philippine Roll Ball Association</td></tr>
+              <tr><td><strong>Roll Ball</strong></td><td>Fast-paced team sport combining skating, handball, and basketball elements</td></tr>
+              <tr><td><strong>Super Administrator</strong></td><td>Highest-privilege user who manages the whole system and approvals</td></tr>
+              <tr><td><strong>Organization Administrator</strong></td><td>User managing a single affiliated organization, its players, teams, and event registrations</td></tr>
+              <tr><td><strong>Coach / Trainer</strong></td><td>User managing assigned teams, training schedules, attendance</td></tr>
+              <tr><td><strong>Player / Athlete</strong></td><td>User owning their profile, membership status, Digital Player ID, schedules, attendance view</td></tr>
+              <tr><td><strong>Public Visitor</strong></td><td>Unauthenticated user of the public website and QR verification</td></tr>
+              <tr><td><strong>JWT</strong></td><td>JSON Web Token issued by backend after Firebase login; carries user ID, email, role</td></tr>
+              <tr><td><strong>QR content payload</strong></td><td>Structured, type-specific details registered with a QR code (e.g. Document: Recipient, Date, Subject) displayed after successful verification</td></tr>
+              <tr><td><strong>Legacy QR record</strong></td><td>QR registered before content verification existed; verifies but has no content payload</td></tr>
+              <tr><td><strong>Firestore</strong></td><td>Google NoSQL document database used for gallery metadata</td></tr>
+              <tr><td><strong>Cloud Storage</strong></td><td>Firebase/Google object storage for gallery images and planned document uploads</td></tr>
+              <tr><td><strong>EF Core migration</strong></td><td>Versioned code change that updates the SQL Server schema</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="doc-footer">
+    <p><strong>Philippine Roll Ball Association — Updated Software Requirements Specification, v2.0.</strong> Generated from the draft PRBA SRS and the current repository architecture (<code>docs/PROJECT_ARCHITECTURE.md</code>). This is a living document; update it whenever requirements, APIs, data models, or release scope change.</p>
+  </footer>
+</body>
+</html>
