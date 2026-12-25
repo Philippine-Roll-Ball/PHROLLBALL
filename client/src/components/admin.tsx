@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useAuth } from "@/hook/useAuth";
+import { hasAnyRole, ROLES } from "@/lib/jwt";
 import {
   LayoutDashboard,
   Users,
@@ -7,6 +8,8 @@ import {
   Image,
   LogOut,
   X,
+  Building2,
+  ClipboardList,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -16,24 +19,42 @@ const sidebarItems = [
     label: "Dashboard",
     key: "dashboard",
     path: "/admin",
+    roles: [ROLES.SuperAdmin],
   },
   {
     icon: Users,
     label: "Members",
     key: "members",
     path: "/admin/members",
+    roles: [ROLES.SuperAdmin, ROLES.OrganizationAdmin],
+  },
+  {
+    icon: Building2,
+    label: "Organizations",
+    key: "organizations",
+    path: "/admin/organizations",
+    roles: [ROLES.SuperAdmin, ROLES.OrganizationAdmin],
+  },
+  {
+    icon: ClipboardList,
+    label: "Applications",
+    key: "applications",
+    path: "/admin/applications",
+    roles: [ROLES.SuperAdmin],
   },
   {
     icon: QrCode,
     label: "Generate QR",
     key: "generate-qr",
     path: "/admin/generate-qr",
+    roles: [ROLES.SuperAdmin],
   },
   {
     icon: Image,
     label: "Gallery",
     key: "gallery",
     path: "/admin/gallery",
+    roles: [ROLES.SuperAdmin],
   },
 ];
 
@@ -43,9 +64,10 @@ type AdminSidebarProps = {
 };
 
 export default function AdminSidebar({ open, onClose }: AdminSidebarProps) {
-  const { signOut } = useAuth();
+  const { signOut, role } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const visibleItems = sidebarItems.filter((item) => hasAnyRole(role, item.roles));
 
   const handleSignOut = async () => {
     await signOut();
@@ -112,7 +134,7 @@ export default function AdminSidebar({ open, onClose }: AdminSidebarProps) {
         </div>
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1" aria-label="Admin sections">
-          {sidebarItems.map((item) => {
+          {visibleItems.map((item) => {
             const active = isActive(item.path);
             return (
               <Link
