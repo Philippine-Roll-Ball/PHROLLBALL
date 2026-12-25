@@ -11,10 +11,19 @@ namespace server.Models
 
         [JsonPropertyName("entityType")]
         public string? EntityType { get; set; }
+
         [JsonPropertyName("data")]
         public string? Data { get; set; }
-        
+
         [JsonPropertyName("createdBy")]
         public string? CreatedByEmail { get; set; }
+
+        public string? ContentJson { get; set; }
+
+        public int ContentVersion { get; set; }
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public DateTime? UpdatedAt { get; set; }
     }
 }
