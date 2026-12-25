@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using server.Controllers;
+using server.controllers;
 using server.Data;
 using server.Models;
 using server.Services;
@@ -90,6 +91,32 @@ internal sealed class FakePlayerNumberGenerator : IPlayerNumberGenerator
     {
         _next++;
         return Task.FromResult($"PRBA-P-2026-{_next:D6}");
+    }
+}
+
+internal sealed class FakeGalleryImageStorage : IGalleryImageStorage
+{
+    public Dictionary<string, (byte[] Content, string ContentType, string Url)> Objects { get; } = new();
+    public List<string> Deleted { get; } = new();
+
+    public Task<string> UploadAsync(
+        string objectName,
+        Stream content,
+        string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        using var memory = new MemoryStream();
+        content.CopyTo(memory);
+        var url = $"https://blob.example.test/gallery/{Uri.EscapeDataString(objectName)}";
+        Objects[objectName] = (memory.ToArray(), contentType, url);
+        return Task.FromResult(url);
+    }
+
+    public Task DeleteAsync(string objectName, CancellationToken cancellationToken = default)
+    {
+        Objects.Remove(objectName);
+        Deleted.Add(objectName);
+        return Task.CompletedTask;
     }
 }
 
@@ -308,7 +335,207 @@ internal static class TestSupport
 
     public static PublicController CreatePublicController(AppDbContext context)
     {
-        return WithHttpContext(new PublicController(context));
+        return WithHttpContext(new PublicController(
+            context,
+            new PublicStatisticsService(context),
+            NullLogger<PublicController>.Instance));
+    }
+
+    public static ContentOption CreateContentOption(
+        string scope,
+        string name,
+        string? slug = null,
+        int sortOrder = 0,
+        string? color = null,
+        bool isActive = true)
+    {
+        return new ContentOption
+        {
+            Scope = scope,
+            Name = name,
+            Slug = slug ?? ContentHelpers.Slugify(name),
+            SortOrder = sortOrder,
+            Color = color,
+            IsActive = isActive,
+            CreatedAt = new DateTime(2026, 1, 1),
+            UpdatedAt = new DateTime(2026, 1, 1)
+        };
+    }
+
+    public static Tournament CreateEvent(
+        string title,
+        string status = ContentStatuses.Published,
+        int? categoryId = null,
+        DateTime? startDate = null,
+        DateTime? endDate = null,
+        bool registrationEnabled = true)
+    {
+        return new Tournament
+        {
+            TournamentName = title,
+            TournamentType = "Event",
+            Status = status,
+            CategoryID = categoryId,
+            StartDate = startDate,
+            EndDate = endDate,
+            RegistrationEnabled = registrationEnabled,
+            DateCreated = new DateTime(2026, 1, 1),
+            UpdatedAt = new DateTime(2026, 1, 1),
+            PublishedAt = status == ContentStatuses.Published ? new DateTime(2026, 1, 1) : null
+        };
+    }
+
+    public static News CreateNewsItem(
+        string headline,
+        string status = ContentStatuses.Published,
+        int? categoryId = null)
+    {
+        return new News
+        {
+            Headline = headline,
+            Body = "News body",
+            Status = status,
+            CategoryID = categoryId,
+            PublishedAt = status == ContentStatuses.Published ? new DateTime(2026, 1, 1) : null,
+            CreatedAt = new DateTime(2026, 1, 1),
+            UpdatedAt = new DateTime(2026, 1, 1)
+        };
+    }
+
+    public static ContentController CreateContentController(AppDbContext context)
+    {
+        return WithHttpContext(new ContentController(context, NullLogger<ContentController>.Instance));
+    }
+
+    public static ContentEventsController CreateContentEventsController(
+        AppDbContext context,
+        FakeCurrentUserService? currentUser = null)
+    {
+        var user = currentUser ?? FakeCurrentUserService.ForRole(RoleNames.SuperAdmin, "super-1", "super@example.com");
+        return WithHttpContext(new ContentEventsController(
+            context,
+            new ContentLookupService(context),
+            user,
+            NullLogger<ContentEventsController>.Instance));
+    }
+
+    public static EventsController CreateEventsController(
+        AppDbContext context,
+        FakeCurrentUserService? currentUser = null)
+    {
+        var user = currentUser ?? FakeCurrentUserService.ForRole(RoleNames.SuperAdmin, "super-1", "super@example.com");
+        return WithHttpContext(new EventsController(
+            context,
+            new ContentLookupService(context),
+            user,
+            NullLogger<EventsController>.Instance));
+    }
+
+    public static ContentNewsController CreateContentNewsController(
+        AppDbContext context,
+        FakeCurrentUserService? currentUser = null)
+    {
+        var user = currentUser ?? FakeCurrentUserService.ForRole(RoleNames.SuperAdmin, "super-1", "super@example.com");
+        return WithHttpContext(new ContentNewsController(
+            context,
+            new ContentLookupService(context),
+            user,
+            NullLogger<ContentNewsController>.Instance));
+    }
+
+    public static NewsController CreateNewsController(
+        AppDbContext context,
+        FakeCurrentUserService? currentUser = null)
+    {
+        var user = currentUser ?? FakeCurrentUserService.ForRole(RoleNames.SuperAdmin, "super-1", "super@example.com");
+        return WithHttpContext(new NewsController(
+            context,
+            new ContentLookupService(context),
+            user,
+            NullLogger<NewsController>.Instance));
+    }
+
+    public static ContentGalleryController CreateContentGalleryController(
+        AppDbContext context,
+        FakeGalleryImageStorage? storage = null,
+        FakeCurrentUserService? currentUser = null)
+    {
+        var user = currentUser ?? FakeCurrentUserService.ForRole(RoleNames.SuperAdmin, "super-1", "super@example.com");
+        return WithHttpContext(new ContentGalleryController(
+            context,
+            new ContentLookupService(context),
+            storage ?? new FakeGalleryImageStorage(),
+            user,
+            NullLogger<ContentGalleryController>.Instance));
+    }
+
+    public static GalleryController CreateGalleryController(
+        AppDbContext context,
+        FakeGalleryImageStorage? storage = null,
+        FakeCurrentUserService? currentUser = null)
+    {
+        var user = currentUser ?? FakeCurrentUserService.ForRole(RoleNames.SuperAdmin, "super-1", "super@example.com");
+        return WithHttpContext(new GalleryController(
+            context,
+            storage ?? new FakeGalleryImageStorage(),
+            user,
+            NullLogger<GalleryController>.Instance));
+    }
+
+    public static ContentStatsController CreateContentStatsController(
+        AppDbContext context,
+        FakeCurrentUserService? currentUser = null)
+    {
+        var user = currentUser ?? FakeCurrentUserService.ForRole(RoleNames.SuperAdmin, "super-1", "super@example.com");
+        return WithHttpContext(new ContentStatsController(
+            context,
+            new PublicStatisticsService(context),
+            user,
+            NullLogger<ContentStatsController>.Instance));
+    }
+
+    public static ContactController CreateContactController(AppDbContext context)
+    {
+        return WithHttpContext(new ContactController(
+            context,
+            new ContentLookupService(context),
+            NullLogger<ContactController>.Instance));
+    }
+
+    public static ContentContactController CreateContentContactController(
+        AppDbContext context,
+        FakeCurrentUserService? currentUser = null)
+    {
+        var user = currentUser ?? FakeCurrentUserService.ForRole(RoleNames.SuperAdmin, "super-1", "super@example.com");
+        return WithHttpContext(new ContentContactController(
+            context,
+            new ContentLookupService(context),
+            user,
+            NullLogger<ContentContactController>.Instance));
+    }
+
+    public static ReportsController CreateReportsController(AppDbContext context)
+    {
+        return WithHttpContext(new ReportsController(context, NullLogger<ReportsController>.Instance));
+    }
+
+    public static ContentMediaController CreateContentMediaController(
+        FakeGalleryImageStorage? storage = null)
+    {
+        return WithHttpContext(new ContentMediaController(
+            storage ?? new FakeGalleryImageStorage(),
+            NullLogger<ContentMediaController>.Instance));
+    }
+
+    public static QrController CreateQrController(
+        AppDbContext context,
+        FakeCurrentUserService? currentUser = null)
+    {
+        var user = currentUser ?? FakeCurrentUserService.ForRole(RoleNames.SuperAdmin, "super-1", "super@example.com");
+        return WithHttpContext(new QrController(
+            context,
+            user,
+            NullLogger<QrController>.Instance));
     }
 
     public static PlayerController CreatePlayerController(
