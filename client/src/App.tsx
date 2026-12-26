@@ -19,7 +19,9 @@ import Member from "./pages/admintab/Member";
 import Admin from "./pages/admintab/Dashboard";
 import Organizations from "./pages/admintab/Organizations";
 import Applications from "./pages/admintab/Applications";
-import { Gallery } from "./pages/admintab/Gallery";
+import ContentManagement from "./pages/admintab/ContentManagement";
+import Reports from "./pages/admintab/Reports";
+import EventRegistrationPage from "./pages/admintab/EventRegistration";
 
 const queryClient = new QueryClient();
 
@@ -57,11 +59,16 @@ const App = () => (
                 <Route path="/admin" element={<AdminHome />} />
                 <Route path="/admin/members" element={<Member />} />
                 <Route path="/admin/organizations" element={<Organizations />} />
+                <Route path="/admin/events" element={<EventRegistrationPage />} />
 
                 <Route element={<ProtectedRoute allowedRoles={["SuperAdmin"]} />}>
+                  <Route path="/admin/reports" element={<Reports />} />
+                  <Route path="/admin/content" element={<ContentManagement />} />
                   <Route path="/admin/applications" element={<Applications />} />
                   <Route path="/admin/generate-qr" element={<GenerateQR />} />
-                  <Route path="/admin/gallery" element={<Gallery />} />
+                  <Route path="/admin/gallery" element={<Navigate to="/admin/content?tab=gallery" replace />} />
+                  <Route path="/admin/news" element={<Navigate to="/admin/content?tab=news" replace />} />
+                  <Route path="/admin/settings" element={<Navigate to="/admin/content?tab=channels" replace />} />
                 </Route>
 
                 <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
