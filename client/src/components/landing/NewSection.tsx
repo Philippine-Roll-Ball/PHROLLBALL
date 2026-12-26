@@ -1,108 +1,87 @@
 import { useState } from "react";
-import { ChevronDown, Newspaper, Video, Award, Volleyball } from "lucide-react";
-
-import courtesy_call from "@/assets/news/courtesy_call.jpg";
-import psc_award from "@/assets/news/psc_award.jpg";
-import dubai from "@/assets/news/dubai.jpg";
-import coron_skaters from "@/assets/news/coron_skaters.jpg";
-import welcome_lingayen from "@/assets/news/welcome_lingayen.png";
-import silvina_moa_signing from "@/assets/news/silvina_moa_signing.jpg";
-import first_friendship_cup from "@/assets/news/first_friendship_cup.jpg";
-import featured_lrbfc from "@/assets/news/featured_lrbfc.png";
-import larong_pinoy from "@/assets/news/larong_pinoy.png";
-import aha from "@/assets/news/aha.png";
-import training_dona from "@/assets/news/training_dona.png";
-
-const NEWS = [
-  {
-    date: "JUL 03, 2026",
-    icon: Newspaper,
-    image: featured_lrbfc,
-    title: "Luzon Roll Ball Friendship Cup, Featured on PTV Sports",
-    body: "The concluded Luzon Roll Ball Friendship Cup — the first Roll Ball tournament hosted by PRBA — was featured on PTV Sports in recognition of this remarkable achievement.",
-  },
-  {
-    date: "JUN 18, 2026",
-    icon: Award,
-    image: psc_award,
-    title: "Philippine Sports Commission (PSC) Awarding",
-    body: "The Philippine Roll Ball Association, Inc. (PRBA) proudly recognizes and awards the athletes who represented the Philippines in the 4th Asian Roll Ball Championship and the 7th Roll Ball World Cup 2025.",
-  },
-  {
-    date: "JUN 18, 2026",
-    icon: Newspaper,
-    image: courtesy_call,
-    title: "Courtesy Call with PSC Executive Director",
-    body: "PRBA conducted a courtesy call with Philippine Sports Commission (PSC) Executive Director Atty. Guillermo Iroy to discuss initiatives and opportunities for the continued growth and development of Roll Ball and other roller skating sports in the Philippines.",
-  },
-  {
-    date: "JUN 15, 2026",
-    icon: Newspaper,
-    image: first_friendship_cup,
-    title: "First Luzon Roll Ball Cup Opened!",
-    body: "The first-ever Luzon Roll Ball Cup has been opened by PRBA, inviting various Roll Ball Associations including CRBA, URS RBA, and Lingayen Roll Ball.",
-  },
-  {
-    date: "JUN 2, 2026",
-    icon: Newspaper,
-    image: silvina_moa_signing,
-    title: "MOA Signing at Silvina Court",
-    body: "The Philippine Roll Ball Association (PRBA) successfully signed a Memorandum of Agreement with the Silvina Village Homeowners Association Inc. in collaboration with URS RBA.",
-  },
-  {
-    date: "MAY 7, 2026",
-    icon: Newspaper,
-    image: welcome_lingayen,
-    title: "Lingayen Roll Ball Unlocked!",
-    body: "PRBA, together with URS RBA and Coron RBA, traveled to Pangasinan to introduce Roll Ball to the local skating community.",
-  },
-  {
-    date: "APR 1, 2026",
-    icon: Volleyball,
-    image: coron_skaters,
-    title: "Palawan Roll Ball Association Unlocked!",
-    body: "PRBA, led by Ptr. Tony Ortega, formally recognized the newly established Coron Roll Ball Association from the Coron Skaters Club.",
-  },
-  {
-    date: "DEC 23, 2025",
-    icon: Volleyball,
-    image: dubai,
-    title: "7th Roll Ball World Cup in Dubai, UAE",
-    body: "The Philippine Roll Ball Association, Inc. (PRBA) proudly represented the Philippines as the national team competed in the 7th Roll Ball World Cup held in Dubai, UAE.",
-  },
-  {
-    date: "SEP 14, 2025",
-    icon: Newspaper,
-    image: larong_pinoy,
-    title: "Philippine Roll Ball Association, Featured on Larong Pinoy",
-    body: "The Philippine Roll Ball Association, Inc. (PRBA) proudly introduced the sport to a national sports news channel.",
-  },
-  {
-    date: "OCT 24, 2024",
-    icon: Newspaper,
-    image: training_dona,
-    title: "National Team Training Camp kicks off in Doña Petrona, Quezon City",
-    body: "Elite athletes from across the country gathered for intensive training sessions ahead of the 7th Roll Ball World Cup.",
-  },
-  {
-    date: "SEP 20, 2023",
-    icon: Video,
-    image: aha,
-    title: "PRBA, Featured in Official Philippine TV Program AHA",
-    body: "Alongside new and long-time members, PRBA continues to promote the sport by introducing Roll Ball on GMA Network's program AHA.",
-  },
-];
+import { useQuery } from "@tanstack/react-query";
+import { AlertCircle, ChevronDown, Newspaper, RefreshCw, X } from "lucide-react";
+import { getPublicNews, listPublicNews, type PublicNews } from "@/services/publicSiteService";
+import { formatDateSafe } from "@/lib/contentDate";
+import { getApiErrorMessage } from "@/lib/apiError";
 
 const INITIAL_NEWS_COUNT = 6;
 
+function NewsCard({ item, onOpen }: { item: PublicNews; onOpen: (id: number) => void }) {
+  return (
+    <article className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="relative h-48 overflow-hidden bg-muted">
+        {item.imageUrl ? (
+          <img
+            src={item.imageUrl}
+            alt={item.headline}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/20 to-secondary/20">
+            <Newspaper className="h-12 w-12 text-primary/60" aria-hidden="true" />
+          </div>
+        )}
+
+        {item.categoryName && (
+          <span className="absolute right-3 top-3 rounded-full bg-background/90 px-3 py-1 text-xs font-semibold text-foreground shadow">
+            {item.categoryName}
+          </span>
+        )}
+      </div>
+
+      <div className="p-6">
+        <span className="text-xs font-bold uppercase tracking-wider text-flag-red">
+          {formatDateSafe(item.publishedAt, {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          })}
+        </span>
+
+        <h3 className="mt-2 font-display text-lg font-bold leading-snug text-foreground">
+          {item.headline}
+        </h3>
+
+        {item.excerpt && (
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{item.excerpt}</p>
+        )}
+
+        <button
+          type="button"
+          onClick={() => onOpen(item.id)}
+          className="mt-4 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+        >
+          Read more
+        </button>
+      </div>
+    </article>
+  );
+}
+
 export function NewsSection() {
   const [showAll, setShowAll] = useState(false);
-  const visibleNews = showAll ? NEWS : NEWS.slice(0, INITIAL_NEWS_COUNT);
+  const [selectedNewsId, setSelectedNewsId] = useState<number | null>(null);
+
+  const newsQuery = useQuery({
+    queryKey: ["public-news"],
+    queryFn: () => listPublicNews(),
+  });
+
+  const detailQuery = useQuery({
+    queryKey: ["public-news-detail", selectedNewsId],
+    queryFn: () => getPublicNews(selectedNewsId as number),
+    enabled: selectedNewsId !== null,
+  });
+
+  const news = newsQuery.data ?? [];
+  const visibleNews = showAll ? news : news.slice(0, INITIAL_NEWS_COUNT);
 
   return (
     <section id="news" className="scroll-mt-16 md:scroll-mt-20 bg-muted py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="font-display text-3xl font-extrabold text-foreground sm:text-4xl">
@@ -114,67 +93,138 @@ export function NewsSection() {
           </div>
         </div>
 
-        {/* Cards */}
-        <div className="mt-12 grid gap-7 md:grid-cols-3">
-          {visibleNews.map((item) => {
-            const Icon = item.icon;
-
-            return (
-              <article
-                key={item.title}
-                className="overflow-hidden rounded-2xl border border-border bg-card"
-              >
-                {/* Image */}
-                <div className="relative h-48 overflow-hidden">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover"
-                  />
-
-                  <span className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 text-primary shadow">
-                    <Icon className="w-5 h-5" aria-hidden="true" />
-                  </span>
-                </div>
-
-                {/* Content */}
-                <div className="p-6">
-                  <span className="text-xs font-bold uppercase tracking-wider text-flag-red">
-                    {item.date}
-                  </span>
-
-                  <h3 className="mt-2 font-display text-lg font-bold leading-snug text-foreground">
-                    {item.title}
-                  </h3>
-
-                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                    {item.body}
-                  </p>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-
-        {NEWS.length > INITIAL_NEWS_COUNT && (
-          <div className="mt-10 flex justify-center">
+        {newsQuery.isLoading ? (
+          <div className="mt-12 grid gap-7 md:grid-cols-3" role="status" aria-live="polite">
+            {[0, 1, 2].map((item) => (
+              <div key={item} className="h-96 animate-pulse rounded-2xl border border-border bg-card/60" />
+            ))}
+            <span className="sr-only">Loading news...</span>
+          </div>
+        ) : newsQuery.isError ? (
+          <div
+            role="alert"
+            className="mt-12 rounded-2xl border border-destructive/30 bg-destructive/5 p-8 text-center"
+          >
+            <AlertCircle className="mx-auto mb-3 h-8 w-8 text-destructive" aria-hidden="true" />
+            <p className="font-medium text-foreground">News could not be loaded</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {getApiErrorMessage(newsQuery.error, "Please try again in a moment.")}
+            </p>
             <button
               type="button"
-              onClick={() => setShowAll((prev) => !prev)}
-              aria-expanded={showAll}
-              className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground hover:border-primary/40 hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => void newsQuery.refetch()}
+              className="mt-4 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:border-primary/40"
             >
-              {showAll ? "Show fewer stories" : `Show all ${NEWS.length} stories`}
-              <ChevronDown
-                className={`w-4 h-4 transition-transform ${showAll ? "rotate-180" : ""}`}
-                aria-hidden="true"
-              />
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Retry
             </button>
           </div>
+        ) : news.length === 0 ? (
+          <div className="mt-12 rounded-2xl border border-dashed border-border bg-card p-10 text-center">
+            <Newspaper className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden="true" />
+            <p className="font-medium text-foreground">No news published yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              PRBA announcements and updates will appear here.
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="mt-12 grid gap-7 md:grid-cols-3">
+              {visibleNews.map((item) => (
+                <NewsCard key={item.id} item={item} onOpen={setSelectedNewsId} />
+              ))}
+            </div>
+
+            {news.length > INITIAL_NEWS_COUNT && (
+              <div className="mt-10 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAll((prev) => !prev)}
+                  aria-expanded={showAll}
+                  className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {showAll ? "Show fewer stories" : `Show all ${news.length} stories`}
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${showAll ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
+
+      {selectedNewsId !== null && (
+        <div
+          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="news-detail-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setSelectedNewsId(null);
+          }}
+        >
+          <div className="my-6 w-full max-w-2xl rounded-2xl border border-border bg-card shadow-xl">
+            <div className="flex items-start justify-between gap-4 border-b border-border p-5">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-flag-red">
+                  {detailQuery.data?.categoryName ?? "News"}
+                </p>
+                <h3 id="news-detail-title" className="mt-1 font-display text-xl font-bold text-foreground">
+                  {detailQuery.data?.headline ?? "Loading article..."}
+                </h3>
+                {detailQuery.data && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {formatDateSafe(detailQuery.data.publishedAt, {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                    })}
+                    {detailQuery.data.author ? ` · ${detailQuery.data.author}` : ""}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedNewsId(null)}
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
+                aria-label="Close article"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="p-5">
+              {detailQuery.isLoading ? (
+                <div className="space-y-3" role="status" aria-live="polite">
+                  <div className="h-4 w-full animate-pulse rounded bg-muted" />
+                  <div className="h-4 w-5/6 animate-pulse rounded bg-muted" />
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+                  <span className="sr-only">Loading article...</span>
+                </div>
+              ) : detailQuery.isError ? (
+                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                  {getApiErrorMessage(detailQuery.error, "Unable to load this article.")}
+                </div>
+              ) : detailQuery.data ? (
+                <>
+                  {detailQuery.data.imageUrl && (
+                    <img
+                      src={detailQuery.data.imageUrl}
+                      alt={detailQuery.data.headline}
+                      className="mb-4 max-h-80 w-full rounded-xl object-cover"
+                    />
+                  )}
+                  <div className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                    {detailQuery.data.body}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
