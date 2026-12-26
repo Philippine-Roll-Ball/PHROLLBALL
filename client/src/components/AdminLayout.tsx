@@ -3,14 +3,37 @@ import { Bell, Menu, X } from "lucide-react";
 import { Outlet, useLocation } from "react-router-dom";
 import AdminSidebar from "@/components/admin";
 import { useAuth } from "@/hook/useAuth";
-import { getInitials } from "@/lib/jwt";
+import { getInitials, getRoleLabel } from "@/lib/jwt";
 
 const pageMeta: Record<string, { title: string; subtitle: string }> = {
   "/admin": { title: "Dashboard", subtitle: "Overview of the PRBA website." },
-  "/admin/members": { title: "Members", subtitle: "Browse and filter the member directory." },
+  "/admin/members": {
+    title: "Players",
+    subtitle: "Browse and update player records within your access scope.",
+  },
+  "/admin/organizations": {
+    title: "Organizations",
+    subtitle: "Manage PRBA-affiliated organizations and approval statuses.",
+  },
+  "/admin/applications": {
+    title: "Applications",
+    subtitle: "Review organization and player registration applications.",
+  },
+  "/admin/reports": {
+    title: "Reports",
+    subtitle: "View live PRBA aggregates and recent activity.",
+  },
+  "/admin/content": {
+    title: "Content Management",
+    subtitle: "Manage events, news, gallery, public stats, contact, and content options.",
+  },
   "/admin/generate-qr": {
     title: "Generate QR",
     subtitle: "Create secure verification QR codes for PRBA records.",
+  },
+  "/admin/events": {
+    title: "Event Registration",
+    subtitle: "Register your organization for published PRBA events.",
   },
   "/admin/gallery": {
     title: "Gallery",
@@ -40,7 +63,7 @@ const AdminLayout = () => {
   const meta = pageMeta[location.pathname] ?? { title: "Admin", subtitle: "" };
   const displayName = user?.name || formatNameFromEmail(user?.email);
   const displayEmail = user?.email ?? "";
-  const displayRole = user?.role === "Admin" ? "Administrator" : user?.role || "Administrator";
+  const displayRole = getRoleLabel(user?.role);
   const initials = getInitials(user?.name || user?.email, "AD");
 
   useEffect(() => {

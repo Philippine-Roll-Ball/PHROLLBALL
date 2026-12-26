@@ -1,9 +1,11 @@
 ﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using server.Data;
+using server.DTOs;
 using server.Models;
+using server.Services;
 
 namespace server.controllers
 {
@@ -11,85 +13,161 @@ namespace server.controllers
     [Route("api/[controller]")]
     public class QrController : ControllerBase
     {
+        private const int MaxBatchSize = 500;
+        private const int MinTokenLength = 16;
+        private const int MaxTokenLength = 256;
 
         private readonly AppDbContext _context;
+        private readonly ICurrentUserService _currentUser;
+        private readonly ILogger<QrController> _logger;
 
-        public QrController(AppDbContext context)
+        public QrController(
+            AppDbContext context,
+            ICurrentUserService currentUser,
+            ILogger<QrController> logger)
         {
             _context = context;
+            _currentUser = currentUser;
+            _logger = logger;
         }
 
-        
-
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = RoleNames.SuperAdminAuthorize)]
         [HttpPost("register-bulk")]
-        public async Task<IActionResult> QrRegisterBulk([FromBody] QrCodeBulkRequest request)
+        public async Task<IActionResult> QrRegisterBulk([FromBody] QrBulkRegisterRequestDto request)
         {
             if (request.Items == null || request.Items.Count == 0)
             {
-                return BadRequest("No QR codes provided to register.");
+                return BadRequest(new { message = "No QR codes provided to register." });
             }
 
-            const int MaxBatchSize = 500;
             if (request.Items.Count > MaxBatchSize)
             {
-                return BadRequest($"Batch too large. Max {MaxBatchSize} items per request.");
+                return BadRequest(new { message = $"Batch too large. Max {MaxBatchSize} items per request." });
             }
 
-            var results = new List<QrBulkResultItem>();
+            var results = new List<QrBulkResultItemDto>();
+            var normalizedItems = request.Items
+                .Select(item => new
+                {
+                    Item = item,
+                    Data = item.Data?.Trim() ?? string.Empty,
+                    Token = item.SecurityToken?.Trim() ?? string.Empty
+                })
+                .ToList();
 
-            // Guard against duplicate "Data" values within the same incoming batch
-            var incomingData = request.Items.Select(i => i.Data).ToList();
-            var duplicatesInBatch = incomingData
-                .GroupBy(d => d)
-                .Where(g => g.Count() > 1)
-                .Select(g => g.Key)
-                .ToHashSet();
+            var duplicatesInBatch = normalizedItems
+                .Where(item => item.Data.Length > 0)
+                .GroupBy(item => item.Data, StringComparer.OrdinalIgnoreCase)
+                .Where(group => group.Count() > 1)
+                .Select(group => group.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            // Single query to find which of these already exist in the DB
-            var existingData = await _context.Qrcodes
-                .Where(q => incomingData.Contains(q.Data))
-                .Select(q => q.Data)
-                .ToListAsync();
-            var existingSet = existingData.ToHashSet();
+            var incomingData = normalizedItems
+                .Where(item => item.Data.Length > 0)
+                .Select(item => item.Data)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var incomingTokens = normalizedItems
+                .Where(item => item.Token.Length > 0)
+                .Select(item => item.Token)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+
+            var existingData = (await _context.Qrcodes
+                .AsNoTracking()
+                .Where(q => q.Data != null && incomingData.Contains(q.Data))
+                .Select(q => q.Data!)
+                .ToListAsync())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var existingTokens = (await _context.Qrcodes
+                .AsNoTracking()
+                .Where(q => q.SecurityToken != null && incomingTokens.Contains(q.SecurityToken))
+                .Select(q => q.SecurityToken!)
+                .ToListAsync())
+                .ToHashSet(StringComparer.Ordinal);
 
             var toInsert = new List<QrCode>();
+            var now = DateTime.UtcNow;
 
-            foreach (var item in request.Items)
+            foreach (var normalized in normalizedItems)
             {
-                if (duplicatesInBatch.Contains(item.Data))
+                var item = normalized.Item;
+                var data = normalized.Data;
+
+                if (data.Length > 0 && duplicatesInBatch.Contains(data))
                 {
-                    results.Add(new QrBulkResultItem
+                    results.Add(new QrBulkResultItemDto
                     {
-                        Data = item.Data,
+                        Data = data,
                         Success = false,
                         Message = "Duplicate entry within this batch"
                     });
                     continue;
                 }
 
-                if (existingSet.Contains(item.Data))
+                if (data.Length > 0 && existingData.Contains(data))
                 {
-                    results.Add(new QrBulkResultItem
+                    results.Add(new QrBulkResultItemDto
                     {
-                        Data = item.Data,
+                        Data = data,
                         Success = false,
-                        Message = "QR Code data already exists"
+                        Message = "QR code data already exists"
+                    });
+                    continue;
+                }
+
+                if (normalized.Token.Length > 0 && existingTokens.Contains(normalized.Token))
+                {
+                    results.Add(new QrBulkResultItemDto
+                    {
+                        Data = data,
+                        Success = false,
+                        Message = "QR code token already exists"
+                    });
+                    continue;
+                }
+
+                var identifierValidation = ValidateIdentifiers(item.EntityType, item.Data, item.SecurityToken);
+                if (identifierValidation.Error != null)
+                {
+                    results.Add(new QrBulkResultItemDto
+                    {
+                        Data = data,
+                        Success = false,
+                        Message = identifierValidation.Error,
+                        Errors = identifierValidation.Errors
+                    });
+                    continue;
+                }
+
+                var contentValidation = QrContentSchema.Validate(identifierValidation.EntityType, item.Content);
+                if (!contentValidation.IsValid)
+                {
+                    results.Add(new QrBulkResultItemDto
+                    {
+                        Data = data,
+                        Success = false,
+                        Message = contentValidation.Error ?? "Invalid QR content.",
+                        Errors = contentValidation.Errors
                     });
                     continue;
                 }
 
                 toInsert.Add(new QrCode
                 {
-                    SecurityToken = item.SecurityToken,
-                    EntityType = item.EntityType,
-                    Data = item.Data,
-                    CreatedByEmail = item.CreatedByEmail
+                    SecurityToken = identifierValidation.Token,
+                    EntityType = identifierValidation.EntityType,
+                    Data = identifierValidation.Data,
+                    CreatedByEmail = GetCreatedByEmail(item.CreatedByEmail),
+                    ContentJson = contentValidation.CanonicalJson,
+                    ContentVersion = QrContentSchema.CurrentVersion,
+                    CreatedAt = now,
+                    UpdatedAt = now
                 });
 
-                results.Add(new QrBulkResultItem
+                results.Add(new QrBulkResultItemDto
                 {
-                    Data = item.Data,
+                    Data = identifierValidation.Data!,
                     Success = true,
                     Message = "Registered"
                 });
@@ -98,21 +176,47 @@ namespace server.controllers
             if (toInsert.Count > 0)
             {
                 var strategy = _context.Database.CreateExecutionStrategy();
-
                 try
                 {
                     await strategy.ExecuteAsync(async () =>
                     {
-                        await using var transaction = await _context.Database.BeginTransactionAsync();
-                        await _context.Qrcodes.AddRangeAsync(toInsert);
-                        await _context.SaveChangesAsync();
-                        await transaction.CommitAsync();
+                        IDbContextTransaction? transaction = null;
+                        if (_context.Database.IsRelational())
+                        {
+                            transaction = await _context.Database.BeginTransactionAsync();
+                        }
+
+                        try
+                        {
+                            await _context.Qrcodes.AddRangeAsync(toInsert);
+                            await _context.SaveChangesAsync();
+                            if (transaction != null)
+                            {
+                                await transaction.CommitAsync();
+                            }
+                        }
+                        catch
+                        {
+                            if (transaction != null)
+                            {
+                                await transaction.RollbackAsync();
+                            }
+
+                            throw;
+                        }
+                        finally
+                        {
+                            if (transaction != null)
+                            {
+                                await transaction.DisposeAsync();
+                            }
+                        }
                     });
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"Bulk QR registration failed: {ex.Message}");
-                    return StatusCode(500, "Failed to register QR codes due to a server error.");
+                    _logger.LogError(ex, "Bulk QR registration failed.");
+                    return StatusCode(500, new { message = "Failed to register QR codes due to a server error." });
                 }
             }
 
@@ -125,81 +229,195 @@ namespace server.controllers
                 results
             });
         }
-        [Authorize(Roles = "Admin")]
+
+        [Authorize(Roles = RoleNames.SuperAdminAuthorize)]
         [HttpPost("register")]
-        public async Task<IActionResult> QrRegister([FromBody] QrCode qrCodeRequest)
+        public async Task<IActionResult> QrRegister([FromBody] QrRegisterRequestDto qrCodeRequest)
         {
-            Console.WriteLine($"Connected Successfully {qrCodeRequest.EntityType} {qrCodeRequest.CreatedByEmail} {qrCodeRequest.Data} {qrCodeRequest.SecurityToken}");
-
-
-            /** Validate QR Code data if it exists in the databbase, 
-             if so, return error that it exists already, otherwise, 
-            register the incoming qrCodeRequest data 
-            and token and store it to the database */
-
-            var existingQrCode = await _context.Qrcodes.FirstOrDefaultAsync(d => d.Data == qrCodeRequest.Data);
-
-            if (existingQrCode != null)
+            try
             {
-                return BadRequest("Failed to Register: QR Code data already exists");
+                var identifierValidation = ValidateIdentifiers(
+                    qrCodeRequest.EntityType,
+                    qrCodeRequest.Data,
+                    qrCodeRequest.SecurityToken);
+                if (identifierValidation.Error != null)
+                {
+                    return BadRequest(new
+                    {
+                        message = identifierValidation.Error,
+                        errors = identifierValidation.Errors
+                    });
+                }
+
+                var contentValidation = QrContentSchema.Validate(
+                    identifierValidation.EntityType,
+                    qrCodeRequest.Content);
+                if (!contentValidation.IsValid)
+                {
+                    return BadRequest(new
+                    {
+                        message = contentValidation.Error ?? "Invalid QR content.",
+                        errors = contentValidation.Errors
+                    });
+                }
+
+                var existingData = await _context.Qrcodes.AnyAsync(d => d.Data == identifierValidation.Data);
+                if (existingData)
+                {
+                    return BadRequest(new { message = "Failed to register: QR code data already exists." });
+                }
+
+                var existingToken = await _context.Qrcodes.AnyAsync(d => d.SecurityToken == identifierValidation.Token);
+                if (existingToken)
+                {
+                    return BadRequest(new { message = "Failed to register: QR code token already exists." });
+                }
+
+                var now = DateTime.UtcNow;
+                var qrCodeRecord = new QrCode
+                {
+                    SecurityToken = identifierValidation.Token,
+                    EntityType = identifierValidation.EntityType,
+                    Data = identifierValidation.Data,
+                    CreatedByEmail = GetCreatedByEmail(qrCodeRequest.CreatedByEmail),
+                    ContentJson = contentValidation.CanonicalJson,
+                    ContentVersion = QrContentSchema.CurrentVersion,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+
+                await _context.Qrcodes.AddAsync(qrCodeRecord);
+                await _context.SaveChangesAsync();
+
+                return Ok(new
+                {
+                    message = "QR Successfully Registered!",
+                    entityType = qrCodeRecord.EntityType,
+                    data = qrCodeRecord.Data,
+                    contentVersion = qrCodeRecord.ContentVersion
+                });
             }
-
-            // Create a new QrCode and save it to the database
-
-            var qrCodeRecord = new QrCode
+            catch (DbUpdateException ex)
             {
-                SecurityToken = qrCodeRequest.SecurityToken,
-                EntityType = qrCodeRequest.EntityType,
-                Data = qrCodeRequest.Data,
-                CreatedByEmail = qrCodeRequest.CreatedByEmail
-            };
-            await _context.Qrcodes.AddAsync(qrCodeRecord);
-            await _context.SaveChangesAsync();
-
-            return Ok("QR Successfully Registered!");
+                _logger.LogWarning(ex, "QR registration conflicted with an existing record.");
+                return BadRequest(new { message = "Failed to register: QR code data or token already exists." });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "QR registration failed.");
+                return StatusCode(500, new { message = "Failed to register QR code due to a server error." });
+            }
         }
 
         [HttpGet("verify")]
-        public async Task<IActionResult> Verify([FromQuery] string entityType, [FromQuery] string data, [FromQuery] string token)
+        [AllowAnonymous]
+        public async Task<IActionResult> Verify(
+            [FromQuery] string? entityType,
+            [FromQuery] string? data,
+            [FromQuery] string? token)
         {
-
-            if (string.IsNullOrEmpty(entityType) || string.IsNullOrEmpty(data) || string.IsNullOrEmpty(token))
+            var trimmedData = data?.Trim() ?? string.Empty;
+            var trimmedToken = token?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(entityType) || trimmedData.Length == 0 || trimmedToken.Length == 0)
             {
-                return BadRequest(new { message = "Missing verification parameters." });
+                return BadRequest(new { valid = false, message = "Missing verification parameters." });
+            }
+
+            var normalizedType = QrEntityTypes.Normalize(entityType);
+            if (normalizedType == null)
+            {
+                return BadRequest(new { valid = false, message = "Invalid QR code or verification data mismatch." });
             }
 
             try
             {
-                var validQr = await _context.Qrcodes.FirstOrDefaultAsync(d =>
-                    d.Data == data &&
-                    d.SecurityToken == token); // <-- Fixed this comparison!
+                var qrRecord = await _context.Qrcodes.AsNoTracking()
+                    .FirstOrDefaultAsync(d => d.Data == trimmedData && d.SecurityToken == trimmedToken);
 
-                if (validQr == null)
+                if (qrRecord == null
+                    || !string.Equals(QrEntityTypes.Normalize(qrRecord.EntityType), normalizedType, StringComparison.Ordinal))
                 {
-                    return BadRequest(new { message = "Invalid QR Code or Token mismatch." });
+                    return BadRequest(new { valid = false, message = "Invalid QR code or verification data mismatch." });
                 }
 
-                return Ok(new { message = $"Qr Code with Name {data} is valid" });
+                var content = QrContentSchema.TryParseStoredContent(normalizedType, qrRecord.ContentJson);
+                var hasContent = content != null;
+
+                return Ok(new QrVerifyResponseDto
+                {
+                    Valid = true,
+                    Message = hasContent
+                        ? "QR code is valid."
+                        : "QR code is valid. No content details were registered for this code.",
+                    Record = new QrVerifyRecordDto
+                    {
+                        EntityType = normalizedType,
+                        Data = qrRecord.Data ?? trimmedData,
+                        CreatedAt = qrRecord.CreatedAt == default ? null : qrRecord.CreatedAt,
+                        ContentVersion = hasContent ? qrRecord.ContentVersion : 0,
+                        Content = content
+                    }
+                });
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"SERVER CRASHED: {ex.Message}");
+                _logger.LogError(ex, "QR verification failed for record {Data}.", trimmedData);
                 return StatusCode(500, new { message = "Internal Server Error" });
             }
         }
+
+        private (string? Error, Dictionary<string, string>? Errors, string? EntityType, string? Data, string? Token)
+            ValidateIdentifiers(string? entityType, string? data, string? token)
+        {
+            var normalizedType = QrEntityTypes.Normalize(entityType);
+            if (normalizedType == null)
+            {
+                return (
+                    "Unknown entity type. Supported entity types are document, certificate, member, player, coach, team, and event.",
+                    null,
+                    null,
+                    null,
+                    null);
+            }
+
+            var trimmedData = data?.Trim() ?? string.Empty;
+            if (trimmedData.Length == 0)
+            {
+                return ("Record ID (data) is required.", null, null, null, null);
+            }
+
+            if (trimmedData.Length > 200)
+            {
+                return ("Record ID (data) must be 200 characters or fewer.", null, null, null, null);
+            }
+
+            var trimmedToken = token?.Trim() ?? string.Empty;
+            if (trimmedToken.Length == 0)
+            {
+                return ("Security token is required.", null, null, null, null);
+            }
+
+            if (trimmedToken.Length < MinTokenLength || trimmedToken.Length > MaxTokenLength)
+            {
+                return (
+                    $"Security token must be between {MinTokenLength} and {MaxTokenLength} characters.",
+                    null,
+                    null,
+                    null,
+                    null);
+            }
+
+            return (null, null, normalizedType, trimmedData, trimmedToken);
+        }
+
+        private string GetCreatedByEmail(string? requestedEmail)
+        {
+            if (!string.IsNullOrWhiteSpace(_currentUser.Email))
+            {
+                return _currentUser.Email.Trim();
+            }
+
+            return ContentHelpers.CleanOptional(requestedEmail) ?? "system";
+        }
     }
-
-    public class QrCodeBulkRequest
-    {
-        public List<QrCode> Items { get; set; } = new();
-    }
-
-    public class QrBulkResultItem
-    {
-        public string Data { get; set; } = string.Empty;
-        public bool Success { get; set; }
-        public string? Message { get; set; }
-    }
-
-
 }

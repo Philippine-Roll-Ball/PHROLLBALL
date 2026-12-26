@@ -5,20 +5,43 @@ import {
   createUserWithEmailAndPassword,
   signInWithPopup,
   sendPasswordResetEmail,
+  deleteUser,
+  signOut,
 } from "firebase/auth";
 import { auth, googleProvider } from "@/config/firebase";
 import { getRoleFromToken } from "@/lib/jwt";
 
 export const registerPlayer = async (user: User) => {
-    const userCredential = await createUserWithEmailAndPassword(auth, user.email, user.password ?? "");
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...dbPayload } = user;
-    user.Uid = userCredential.user.uid;
+  const userCredential = await createUserWithEmailAndPassword(auth, user.email, user.password ?? "");
+  const firebaseUser = userCredential.user;
 
-    dbPayload.Uid = userCredential.user.uid;
-    const { data } = await apiClient.post("api/user/register", { ...dbPayload });
+  try {
+    const idToken = await firebaseUser.getIdToken();
+
+    // The backend derives the Firebase UID and email from the verified ID token.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password, confirmPassword, Uid, email, ...profile } = user;
+    const { data } = await apiClient.post("api/user/register", profile, {
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
 
     return data;
+  } catch (error) {
+    // Avoid leaving an orphaned Firebase account when backend registration fails.
+    try {
+      await deleteUser(firebaseUser);
+    } catch (cleanupError) {
+      console.error("Failed to remove Firebase account after registration error:", cleanupError);
+    }
+
+    try {
+      await signOut(auth);
+    } catch (signOutError) {
+      console.error("Failed to sign out after registration error:", signOutError);
+    }
+
+    throw error;
+  }
 };
 
 export const authService = {

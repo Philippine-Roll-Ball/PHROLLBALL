@@ -6,11 +6,15 @@ on:
       - main
     paths:
       - 'server/**'
+      - 'server.Tests/**'
+      - '.github/workflows/azure-functions-app-dotnet.yml'
   pull_request:
     branches:
       - main
     paths:
       - 'server/**'
+      - 'server.Tests/**'
+      - '.github/workflows/azure-functions-app-dotnet.yml'
 
 jobs:
   build:
@@ -25,7 +29,12 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Restore dependencies
-        run: dotnet restore server/server.csproj
+        run: |
+          dotnet restore server/server.csproj
+          dotnet restore server.Tests/server.Tests.csproj
 
       - name: Build
         run: dotnet build server/server.csproj --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test server.Tests/server.Tests.csproj --configuration Release --no-restore

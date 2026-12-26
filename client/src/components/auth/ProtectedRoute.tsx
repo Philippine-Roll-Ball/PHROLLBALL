@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/hook/useAuth";
+import { hasAnyRole } from "@/lib/jwt";
 
 type ProtectedRouteProps = {
     allowedRoles?: string[];
@@ -23,10 +24,8 @@ export default function ProtectedRoute({ allowedRoles, children }: ProtectedRout
         return <Navigate to="/login" replace />;
     }
 
-    if (allowedRoles && allowedRoles.length > 0) {
-        if (!role || !allowedRoles.includes(role)) {
-            return <Navigate to="/unauthorized" replace />;
-        }
+    if (!hasAnyRole(role, allowedRoles)) {
+        return <Navigate to="/unauthorized" replace />;
     }
 
     return children ? <>{children}</> : <Outlet />;

@@ -1,166 +1,1229 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import {
+  createUserWithEmailAndPassword,
+  deleteUser,
+  signOut,
+  type User as FirebaseUser,
+} from "firebase/auth";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  FileText,
+  Loader2,
+  Plus,
+  Trash2,
+  UploadCloud,
+  UserRound,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { User } from "@/types/user";
-import { AddressStep } from "@/components/AddressStep";
-import { PersonalDetailsStep  } from "@/components/PersonalDetailsStep";
-import { RoleStep } from "@/components/RoleStep";
-import { AccountCredentialsStep } from "@/components/AccountCredentialsStep";
-import { usePlayer, useLogin } from "@/hook/utilizeUser";;
-// import { usePlayer } from "@/hook/usePlayer";
-// import { useAuth } from "@/hook/useAuth";
-// import { registerUser } from "@/services/apiService"; 
+import { auth } from "@/config/firebase";
+import {
+  formatFileSize,
+  getApiErrorMessage,
+  getTodayDateInputValue,
+} from "@/lib/apiError";
+import {
+  APPLICATION_FILE_ACCEPT,
+  validateApplicationFile,
+} from "@/lib/applicationDocuments";
+import { listPublicOrganizations } from "@/services/organizationService";
+import {
+  createApplication,
+  getOwnApplication,
+  submitApplication,
+  updateApplication,
+  uploadApplicationDocument,
+  type PlayerApplicationPayload,
+} from "@/services/applicationService";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type RequiredDocKey = "validId";
+
+const REQUIRED_DOCUMENTS: Array<{
+  key: RequiredDocKey;
+  label: string;
+  description: string;
+}> = [
+  {
+    key: "validId",
+    label: "Valid ID",
+    description:
+      "A government-issued or school ID showing your name and birth date.",
+  },
+];
+
+const STEPS = [
+  { number: 1, label: "Account" },
+  { number: 2, label: "Personal" },
+  { number: 3, label: "Affiliation" },
+  { number: 4, label: "Documents" },
+];
+
+type ExtraDocument = {
+  id: number;
+  documentType: string;
+  file: File | null;
+};
+
+function cleanOptional(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+const inputClass =
+  "w-full px-3 py-2 border border-input rounded-lg bg-background text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
+
+const fileInputClass =
+  "block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-sm file:font-medium file:text-secondary-foreground hover:file:bg-secondary/80 disabled:opacity-60";
 
 export default function Register() {
   const [step, setStep] = useState(1);
-  
   const [error, setError] = useState<string | null>(null);
 
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const { registerPlayerAsync, isRegistering } = usePlayer();
-  const { loginUser } = useLogin();
-
-  // const { registerPlayer, isPending } = usePlayer();
-
-  const [formData, setFormData] = useState<User>({
-    Uid: "",
-    firstName: "",
-    middleName: "",
-    lastName: "",
-    birthDate: "",
-    age: "",
-    nationality: "",
-    educationalAttainment: "",
-    occupation: "",
-    sex: "",
-    ContactNumber: "",
-    region: "",
-    province: "",
-    city: "",
-    barangay: "",
-    role: "",
+  const [account, setAccount] = useState({
     email: "",
     password: "",
     confirmPassword: "",
-    Address: "",
+  });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const [player, setPlayer] = useState({
+    firstName: "",
+    middleName: "",
+    lastName: "",
+    suffix: "",
+    contactNumber: "",
+    birthDate: "",
+    address: "",
+    sex: "",
+    educationalAttainment: "",
+    nationality: "",
+    occupation: "",
+    profileImageUrl: "",
+    otherSports: "",
+  });
+  const [organizationID, setOrganizationID] = useState("");
+
+  const [requiredFiles, setRequiredFiles] = useState<Record<RequiredDocKey, File | null>>({
+    validId: null,
+  });
+  const [extraDocs, setExtraDocs] = useState<ExtraDocument[]>([]);
+  const extraDocIdRef = useRef(0);
+
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [applicationId, setApplicationId] = useState<number | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitProgress, setSubmitProgress] = useState("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+
+  const organizationsQuery = useQuery({
+    queryKey: ["public-organizations"],
+    queryFn: listPublicOrganizations,
+  });
+  const approvedOrganizations = organizationsQuery.data ?? [];
+
+  const updateAccount = (field: keyof typeof account, value: string) => {
+    setAccount((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const updatePlayer = (field: keyof typeof player, value: string) => {
+    setPlayer((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const validateStep = (stepNumber: number): string | null => {
+    if (stepNumber === 1) {
+      const email = account.email.trim();
+      if (!email) return "Email is required.";
+      if (!EMAIL_PATTERN.test(email)) return "Enter a valid email address.";
+      if (account.password.length < 6) return "Password must be at least 6 characters.";
+      if (account.password !== account.confirmPassword) return "Passwords do not match.";
+      return null;
+    }
+
+    if (stepNumber === 2) {
+      const requiredFields: Array<[keyof typeof player, string]> = [
+        ["firstName", "First name"],
+        ["middleName", "Middle name"],
+        ["lastName", "Last name"],
+        ["contactNumber", "Contact number"],
+        ["birthDate", "Birth date"],
+        ["address", "Address"],
+        ["sex", "Sex"],
+        ["educationalAttainment", "Educational attainment"],
+        ["nationality", "Nationality"],
+        ["occupation", "Occupation"],
+      ];
+
+      for (const [field, label] of requiredFields) {
+        if (!player[field].trim()) {
+          return `${label} is required.`;
+        }
+      }
+
+      const birthDate = new Date(`${player.birthDate}T00:00:00`);
+      if (Number.isNaN(birthDate.getTime()) || birthDate.getTime() > Date.now()) {
+        return "Birth date must be a valid date that is not in the future.";
+      }
+
+      const sports = player.otherSports
+        .split(",")
+        .map((sport) => sport.trim())
+        .filter(Boolean);
+      if (sports.length > 50) return "Please list 50 sports or fewer.";
+      if (sports.some((sport) => sport.length > 50)) {
+        return "Each sport entry must be 50 characters or fewer.";
+      }
+
+      return null;
+    }
+
+    if (stepNumber === 3) {
+      if (organizationID) {
+        const exists = approvedOrganizations.some(
+          (organization) => String(organization.organizationID) === organizationID
+        );
+        if (!exists) {
+          return "The selected organization is no longer available. Choose another or register independently.";
+        }
+      }
+      return null;
+    }
+
+    for (const document of REQUIRED_DOCUMENTS) {
+      const file = requiredFiles[document.key];
+      if (!file) return `${document.label} is required.`;
+      const fileError = validateApplicationFile(file);
+      if (fileError) return `${document.label}: ${fileError}`;
+    }
+
+    for (let index = 0; index < extraDocs.length; index += 1) {
+      const extra = extraDocs[index];
+      const hasType = extra.documentType.trim() !== "";
+      const hasFile = extra.file !== null;
+      if (!hasType && !hasFile) continue;
+      if (!hasType) return `Enter a document type for additional document ${index + 1}.`;
+      if (!hasFile) return `Choose a file for "${extra.documentType.trim()}" or remove the row.`;
+      if (extra.documentType.trim().length > 50) {
+        return "Document type must be 50 characters or fewer.";
+      }
+      const fileError = validateApplicationFile(extra.file);
+      if (fileError) return `${extra.documentType.trim()}: ${fileError}`;
+    }
+
+    return null;
+  };
+
+  const buildPayload = (): PlayerApplicationPayload => ({
+    firstName: player.firstName.trim(),
+    middleName: player.middleName.trim(),
+    lastName: player.lastName.trim(),
+    suffix: cleanOptional(player.suffix),
+    contactNumber: player.contactNumber.trim(),
+    birthDate: player.birthDate,
+    address: player.address.trim(),
+    sex: player.sex.trim(),
+    educationalAttainment: player.educationalAttainment.trim(),
+    profileImageUrl: cleanOptional(player.profileImageUrl),
+    nationality: player.nationality.trim(),
+    occupation: player.occupation.trim(),
+    otherSports: player.otherSports
+      .split(",")
+      .map((sport) => sport.trim())
+      .filter(Boolean),
+    organizationID: organizationID ? Number(organizationID) : null,
   });
 
+  const buildDocumentRequests = (): Array<{ documentType: string; file: File }> => {
+    const documents: Array<{ documentType: string; file: File }> = [];
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    for (const document of REQUIRED_DOCUMENTS) {
+      const file = requiredFiles[document.key];
+      if (file) documents.push({ documentType: document.label, file });
+    }
+
+    for (const extra of extraDocs) {
+      const documentType = extra.documentType.trim();
+      if (documentType && extra.file) {
+        documents.push({ documentType, file: extra.file });
+      }
+    }
+
+    return documents;
   };
- 
 
-  const nextStep = () => setStep((prev) => Math.min(prev + 1, 4));
-  const prevStep = () => setStep((prev) => Math.max(prev - 1, 1));
+  const handleRequiredFileChange = (
+    key: RequiredDocKey,
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) {
+      setRequiredFiles((prev) => ({ ...prev, [key]: null }));
+      return;
+    }
 
+    const fileError = validateApplicationFile(file);
+    if (fileError) {
+      setError(fileError);
+      event.target.value = "";
+      setRequiredFiles((prev) => ({ ...prev, [key]: null }));
+      return;
+    }
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+    setError(null);
+    setRequiredFiles((prev) => ({ ...prev, [key]: file }));
+  };
+
+  const handleExtraFileChange = (id: number, event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    if (file) {
+      const fileError = validateApplicationFile(file);
+      if (fileError) {
+        setError(fileError);
+        event.target.value = "";
+        return;
+      }
+    }
+
+    setError(null);
+    setExtraDocs((prev) => prev.map((doc) => (doc.id === id ? { ...doc, file } : doc)));
+  };
+
+  const addExtraDoc = () => {
+    extraDocIdRef.current += 1;
+    setExtraDocs((prev) => [
+      ...prev,
+      { id: extraDocIdRef.current, documentType: "", file: null },
+    ]);
+  };
+
+  const removeExtraDoc = (id: number) => {
+    setExtraDocs((prev) => prev.filter((doc) => doc.id !== id));
+  };
+
+  const goToPreviousStep = () => {
+    if (submitting) return;
+    setError(null);
+    setStep((prev) => Math.max(1, prev - 1));
+  };
+
+  const completeSubmission = async (submittedApplicationId: number) => {
+    setApplicationId(submittedApplicationId);
+    try {
+      await signOut(auth);
+    } catch (signOutError) {
+      console.error("Failed to sign out after player submission:", signOutError);
+    }
+    setFirebaseUser(null);
+    setSubmitted(true);
+  };
+
+  const handleFinalSubmit = async () => {
+    setSubmitError(null);
     setError(null);
 
-    if (step < 4) {
-      nextStep();
-      return;
+    for (let stepNumber = 1; stepNumber <= 4; stepNumber += 1) {
+      const validationError = validateStep(stepNumber);
+      if (validationError) {
+        setStep(stepNumber);
+        setError(validationError);
+        return;
+      }
     }
 
-    if (formData.password !== formData.confirmPassword) {
-      setError("Passwords do not match!");
-      return;
-    }
+    setSubmitting(true);
+
+    let user = firebaseUser;
+    let createdAccountNow = false;
+    const payload = buildPayload();
+    const documentsToUpload = buildDocumentRequests();
+
     try {
-      // Replace with actual API Call
-      const {
-        region, province, city, barangay, ...rest
-      } = formData;
+      if (!user) {
+        setSubmitProgress("Creating your account...");
+        const credential = await createUserWithEmailAndPassword(
+          auth,
+          account.email.trim(),
+          account.password
+        );
+        user = credential.user;
+        createdAccountNow = true;
+        setFirebaseUser(user);
+      }
 
-      const fullAddress = [barangay, city, province, region].filter(Boolean).join(", ");  
-      const payload = {...rest, Address: fullAddress };
-      
-      // Upon successful registration call the login service and issue a token to the user that will be check by the server
-     
-      await registerPlayerAsync(payload as User);
-      console.log("Registered successfully!", payload);
+      let token = await user.getIdToken();
+      let appId = applicationId;
+      const uploadedKeys = new Set<string>();
 
-      
-      await loginUser(payload.email, payload.password);
-      //NEED TO UNCOMMENT THIS IF AUTHENTICATION IS IMPLEMENTED
-      //window.location.href("/home")
+      if (appId === null) {
+        setSubmitProgress("Saving your application draft...");
+        try {
+          const draft = await createApplication(
+            { type: "Player", payload, submit: false },
+            token
+          );
+          appId = draft.applicationID;
+          setApplicationId(appId);
+        } catch (draftError) {
+          if (createdAccountNow && user) {
+            try {
+              await deleteUser(user);
+            } catch (cleanupError) {
+              console.error("Failed to remove Firebase account after draft error:", cleanupError);
+            }
+            try {
+              await signOut(auth);
+            } catch (signOutError) {
+              console.error("Failed to sign out after draft error:", signOutError);
+            }
+            setFirebaseUser(null);
+          }
+          throw draftError;
+        }
+      } else {
+        const existing = await getOwnApplication(appId, token);
+        if (existing.status === "Submitted" || existing.status === "UnderReview") {
+          await completeSubmission(appId);
+          return;
+        }
+        if (existing.status !== "Draft" && existing.status !== "NeedsRevision") {
+          setSubmitError(
+            `This application has already been ${String(existing.status).toLowerCase()}.`
+          );
+          return;
+        }
 
-      // Redirect after success
-      // window.location.href = "/admin";
-    } catch (err) {
-      console.error("Registration failed", err);
-      setError("An error occurred during registration. Please try again.");
-    } 
+        setSubmitProgress("Updating your application draft...");
+        token = await user.getIdToken();
+        await updateApplication(appId, payload, token);
+        for (const document of existing.documents) {
+          uploadedKeys.add(`${document.documentType}::${document.originalFileName}`);
+        }
+      }
+
+      for (const document of documentsToUpload) {
+        const key = `${document.documentType}::${document.file.name}`;
+        if (uploadedKeys.has(key)) continue;
+
+        setSubmitProgress(`Uploading ${document.file.name}...`);
+        await uploadApplicationDocument(
+          appId,
+          { file: document.file, documentType: document.documentType },
+          token
+        );
+        uploadedKeys.add(key);
+      }
+
+      setSubmitProgress("Submitting your application...");
+      await submitApplication(appId, token);
+      await completeSubmission(appId);
+    } catch (submitFailure) {
+      setSubmitError(
+        getApiErrorMessage(
+          submitFailure,
+          "Unable to submit your player application. Please try again."
+        )
+      );
+    } finally {
+      setSubmitting(false);
+      setSubmitProgress("");
+    }
   };
+
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+
+    if (step < 4) {
+      const validationError = validateStep(step);
+      if (validationError) {
+        setError(validationError);
+        return;
+      }
+      setError(null);
+      setStep((prev) => Math.min(4, prev + 1));
+      return;
+    }
+
+    void handleFinalSubmit();
+  };
+
+  if (submitted) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-muted/30 py-8 px-4">
+        <div className="w-full max-w-xl bg-card border border-border rounded-xl p-8 shadow-sm text-center">
+          <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mb-4">
+            <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
+          </div>
+          <h1 className="font-display text-3xl text-foreground">Application Submitted</h1>
+          <p className="text-sm text-muted-foreground mt-2">
+            {applicationId !== null
+              ? `Your player application (#${applicationId}) has been received and is now pending review by the PRBA Super Administrator.`
+              : "Your player application has been received and is now pending review by the PRBA Super Administrator."}
+          </p>
+
+          <div className="mt-5 rounded-lg border border-border bg-muted/40 p-4 text-left text-sm text-muted-foreground">
+            <p className="font-medium text-foreground">What happens next?</p>
+            <ul className="mt-2 list-disc pl-5 space-y-1">
+              <li>PRBA will review your personal details and submitted documents.</li>
+              <li>
+                Once approved, your account ({account.email.trim()}) becomes a Player account
+                with a unique Player ID.
+              </li>
+              <li>
+                You can then log in with the email and password you just created to view your
+                player record.
+              </li>
+            </ul>
+          </div>
+
+          <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
+            <Link to="/login">
+              <Button type="button" className="w-full sm:w-auto">
+                Go to Login
+              </Button>
+            </Link>
+            <Link to="/">
+              <Button type="button" variant="outline" className="w-full sm:w-auto">
+                Back to Home
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/30 py-8 px-4">
-      <div className="w-full max-w-lg bg-card border border-border rounded-xl p-8 shadow-sm">
+      <div className="w-full max-w-3xl bg-card border border-border rounded-xl p-6 sm:p-8 shadow-sm">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary transition-colors mb-4"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          Back to home
+        </Link>
 
-        <div className="text-center mb-2">
-          <h1 className="font-display text-4xl">Be a Member</h1>
-          <p className="text-md text-muted-foreground mt-2">
-            Join the Philippine Roll Ball Association and be part of our growing community!
+        <div className="text-center mb-5">
+          <div className="w-12 h-12 mx-auto rounded-full gradient-hero flex items-center justify-center mb-3">
+            <UserRound className="w-6 h-6 text-white" aria-hidden="true" />
+          </div>
+          <h1 className="font-display text-3xl sm:text-4xl text-foreground">Be a Member</h1>
+          <p className="text-sm text-muted-foreground mt-2 max-w-xl mx-auto">
+            Apply to join the Philippine Roll Ball Association as a player. Complete your
+            details, choose an organization if you have one, upload your valid ID, and submit
+            for review.
           </p>
         </div>
 
-        <div className="flex justify-between items-center mb-4 px-2">
-          {[1, 2, 3, 4].map((item) => (
-            <div key={item} className="flex items-center">
-              <div
-                className={`flex items-center justify-center w-8 h-8 rounded-full border-2 text-sm font-bold transition-colors duration-300 ${step >= item
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "border-muted text-muted-foreground"
-                  }`}
-              >
-                {item}
-              </div>
-              {item < 4 && (
-                <div
-                  className={`h-1 w-10 sm:w-16 mx-2 rounded transition-colors duration-300 ${step > item ? "bg-primary" : "bg-muted"
+        {/* Stepper */}
+        <ol className="flex items-start justify-between gap-1 mb-6" aria-label="Registration steps">
+          {STEPS.map((item, index) => {
+            const active = step >= item.number;
+            return (
+              <li key={item.number} className="flex-1 flex items-center">
+                <div className="flex flex-col items-center w-full min-w-0">
+                  <div
+                    className={`flex items-center justify-center w-8 h-8 rounded-full border-2 text-sm font-bold transition-colors duration-300 ${
+                      active
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "border-muted text-muted-foreground"
                     }`}
-                />
-              )}
-            </div>
-          ))}
-        </div>
+                    aria-current={step === item.number ? "step" : undefined}
+                  >
+                    {item.number}
+                  </div>
+                  <span
+                    className={`mt-1 text-[11px] sm:text-xs text-center leading-tight ${
+                      step === item.number
+                        ? "text-foreground font-medium"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </div>
+                {index < STEPS.length - 1 && (
+                  <div
+                    className={`h-1 w-full max-w-16 mx-1 sm:mx-2 rounded transition-colors duration-300 ${
+                      step > item.number ? "bg-primary" : "bg-muted"
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ol>
 
         {error && (
           <div
             role="alert"
-            className="bg-destructive/10 text-destructive text-sm p-3 rounded-md mb-4 text-center"
+            className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 mb-4"
           >
-            {error}
+            <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {step === 1 && ( <PersonalDetailsStep formData={formData}  onChange={handleChange} setFormData={setFormData}/> )}
-          {step === 2 && ( <AddressStep formData={formData} setFormData={setFormData} onChange={handleChange}/> )}
-          {step === 3 && ( <RoleStep formData={formData} onChange={handleChange} /> )}
-          {step === 4 && ( <AccountCredentialsStep formData={formData} onChange={handleChange} showPassword={showPassword} showConfirmPassword={showConfirmPassword} setShowPassword={setShowPassword} setShowConfirmPassword={setShowConfirmPassword} /> )}
-          <div className="flex gap-4 pt-4">
+        <form onSubmit={handleFormSubmit} className="space-y-5" noValidate>
+          {/* Step 1: Account */}
+          {step === 1 && (
+            <section className="space-y-4" aria-labelledby="player-step-account">
+              <div>
+                <h2 id="player-step-account" className="text-lg font-semibold text-foreground">
+                  Step 1: Account Credentials
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Create the login account for your player profile. Once your application is
+                  approved, this account becomes your Player account.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="player-reg-email" className="block text-sm font-medium text-foreground mb-1">
+                  Email Address <span className="text-destructive">*</span>
+                </label>
+                <input
+                  id="player-reg-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={account.email}
+                  onChange={(event) => updateAccount("email", event.target.value)}
+                  disabled={submitting}
+                  className={inputClass}
+                  placeholder="player@example.com"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="player-reg-password" className="block text-sm font-medium text-foreground mb-1">
+                    Password <span className="text-destructive">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="player-reg-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      required
+                      value={account.password}
+                      onChange={(event) => updateAccount("password", event.target.value)}
+                      disabled={submitting}
+                      className={`${inputClass} pr-10`}
+                      placeholder="At least 6 characters"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute inset-y-0 right-0 flex items-center justify-center w-10 text-muted-foreground hover:text-foreground"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="w-4 h-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="player-reg-confirm-password"
+                    className="block text-sm font-medium text-foreground mb-1"
+                  >
+                    Confirm Password <span className="text-destructive">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="player-reg-confirm-password"
+                      type={showConfirmPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      required
+                      value={account.confirmPassword}
+                      onChange={(event) => updateAccount("confirmPassword", event.target.value)}
+                      disabled={submitting}
+                      className={`${inputClass} pr-10`}
+                      placeholder="Re-enter password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      className="absolute inset-y-0 right-0 flex items-center justify-center w-10 text-muted-foreground hover:text-foreground"
+                      aria-label={
+                        showConfirmPassword
+                          ? "Hide password confirmation"
+                          : "Show password confirmation"
+                      }
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="w-4 h-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="w-4 h-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Step 2: Personal Details */}
+          {step === 2 && (
+            <section className="space-y-4" aria-labelledby="player-step-personal">
+              <div>
+                <h2 id="player-step-personal" className="text-lg font-semibold text-foreground">
+                  Step 2: Personal Details
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Provide the information that will appear on your player record.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="player-reg-first-name" className="block text-sm font-medium text-foreground mb-1">
+                    First Name <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="player-reg-first-name"
+                    type="text"
+                    required
+                    maxLength={50}
+                    autoComplete="given-name"
+                    value={player.firstName}
+                    onChange={(event) => updatePlayer("firstName", event.target.value)}
+                    disabled={submitting}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="player-reg-middle-name" className="block text-sm font-medium text-foreground mb-1">
+                    Middle Name <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="player-reg-middle-name"
+                    type="text"
+                    required
+                    maxLength={50}
+                    autoComplete="additional-name"
+                    value={player.middleName}
+                    onChange={(event) => updatePlayer("middleName", event.target.value)}
+                    disabled={submitting}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="player-reg-last-name" className="block text-sm font-medium text-foreground mb-1">
+                    Last Name <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="player-reg-last-name"
+                    type="text"
+                    required
+                    maxLength={50}
+                    autoComplete="family-name"
+                    value={player.lastName}
+                    onChange={(event) => updatePlayer("lastName", event.target.value)}
+                    disabled={submitting}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="player-reg-suffix" className="block text-sm font-medium text-foreground mb-1">
+                    Suffix
+                  </label>
+                  <input
+                    id="player-reg-suffix"
+                    type="text"
+                    maxLength={5}
+                    value={player.suffix}
+                    onChange={(event) => updatePlayer("suffix", event.target.value)}
+                    disabled={submitting}
+                    className={inputClass}
+                    placeholder="e.g. Jr., Sr."
+                  />
+                </div>
+                <div>
+                  <label htmlFor="player-reg-birth-date" className="block text-sm font-medium text-foreground mb-1">
+                    Birth Date <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="player-reg-birth-date"
+                    type="date"
+                    required
+                    max={getTodayDateInputValue()}
+                    value={player.birthDate}
+                    onChange={(event) => updatePlayer("birthDate", event.target.value)}
+                    disabled={submitting}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="player-reg-sex" className="block text-sm font-medium text-foreground mb-1">
+                    Sex <span className="text-destructive">*</span>
+                  </label>
+                  <select
+                    id="player-reg-sex"
+                    required
+                    value={player.sex}
+                    onChange={(event) => updatePlayer("sex", event.target.value)}
+                    disabled={submitting}
+                    className={inputClass}
+                  >
+                    <option value="" disabled>
+                      Select sex
+                    </option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="player-reg-contact" className="block text-sm font-medium text-foreground mb-1">
+                    Contact Number <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="player-reg-contact"
+                    type="tel"
+                    required
+                    maxLength={11}
+                    value={player.contactNumber}
+                    onChange={(event) => updatePlayer("contactNumber", event.target.value)}
+                    disabled={submitting}
+                    className={inputClass}
+                    placeholder="e.g. 09123456789"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="player-reg-nationality" className="block text-sm font-medium text-foreground mb-1">
+                    Nationality <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="player-reg-nationality"
+                    type="text"
+                    required
+                    maxLength={15}
+                    value={player.nationality}
+                    onChange={(event) => updatePlayer("nationality", event.target.value)}
+                    disabled={submitting}
+                    className={inputClass}
+                    placeholder="Filipino"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="player-reg-education"
+                    className="block text-sm font-medium text-foreground mb-1"
+                  >
+                    Educational Attainment <span className="text-destructive">*</span>
+                  </label>
+                  <select
+                    id="player-reg-education"
+                    required
+                    value={player.educationalAttainment}
+                    onChange={(event) =>
+                      updatePlayer("educationalAttainment", event.target.value)
+                    }
+                    disabled={submitting}
+                    className={inputClass}
+                  >
+                    <option value="" disabled>
+                      Select
+                    </option>
+                    <option value="College Graduate">College Graduate</option>
+                    <option value="Undergraduate">Undergraduate</option>
+                    <option value="Senior High-School">Senior High-School</option>
+                    <option value="Junior High-School">Junior High-School</option>
+                    <option value="Elementary">Elementary</option>
+                    <option value="Not Applicable">Not Applicable</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="player-reg-occupation" className="block text-sm font-medium text-foreground mb-1">
+                    Occupation <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="player-reg-occupation"
+                    type="text"
+                    required
+                    maxLength={30}
+                    value={player.occupation}
+                    onChange={(event) => updatePlayer("occupation", event.target.value)}
+                    disabled={submitting}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="player-reg-address" className="block text-sm font-medium text-foreground mb-1">
+                  Address <span className="text-destructive">*</span>
+                </label>
+                <input
+                  id="player-reg-address"
+                  type="text"
+                  required
+                  maxLength={100}
+                  autoComplete="street-address"
+                  value={player.address}
+                  onChange={(event) => updatePlayer("address", event.target.value)}
+                  disabled={submitting}
+                  className={inputClass}
+                  placeholder="House/street, barangay, city, province"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="player-reg-sports" className="block text-sm font-medium text-foreground mb-1">
+                    Other Sports
+                  </label>
+                  <input
+                    id="player-reg-sports"
+                    type="text"
+                    value={player.otherSports}
+                    onChange={(event) => updatePlayer("otherSports", event.target.value)}
+                    disabled={submitting}
+                    className={inputClass}
+                    placeholder="Comma-separated, e.g. Roll Ball, Basketball"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="player-reg-photo" className="block text-sm font-medium text-foreground mb-1">
+                    Profile Image URL
+                  </label>
+                  <input
+                    id="player-reg-photo"
+                    type="url"
+                    maxLength={255}
+                    value={player.profileImageUrl}
+                    onChange={(event) => updatePlayer("profileImageUrl", event.target.value)}
+                    disabled={submitting}
+                    className={inputClass}
+                    placeholder="https://example.com/photo.png"
+                  />
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Step 3: Affiliation */}
+          {step === 3 && (
+            <section className="space-y-4" aria-labelledby="player-step-affiliation">
+              <div>
+                <h2 id="player-step-affiliation" className="text-lg font-semibold text-foreground">
+                  Step 3: Organization Affiliation
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  If you are registering through a PRBA-affiliated organization, select it
+                  here. Otherwise, leave this blank to register independently.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="player-reg-organization" className="block text-sm font-medium text-foreground mb-1">
+                  Approved Organization
+                </label>
+                <select
+                  id="player-reg-organization"
+                  value={organizationID}
+                  onChange={(event) => setOrganizationID(event.target.value)}
+                  disabled={submitting}
+                  className={inputClass}
+                >
+                  <option value="">No affiliation (register independently)</option>
+                  {approvedOrganizations.map((organization) => (
+                    <option
+                      key={organization.organizationID}
+                      value={String(organization.organizationID)}
+                    >
+                      {organization.name}
+                      {organization.acronym ? ` (${organization.acronym})` : ""}
+                    </option>
+                  ))}
+                </select>
+                {organizationsQuery.isLoading && (
+                  <p className="text-xs text-muted-foreground mt-1">Loading approved organizations...</p>
+                )}
+                {organizationsQuery.isError && (
+                  <p className="text-xs text-amber-700 mt-1">
+                    Approved organizations could not be loaded right now. You can still
+                    register independently and request an organization change later.
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground mt-1">
+                  Only organizations approved by the PRBA Super Administrator are listed.
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+                <p className="font-medium text-foreground">Summary</p>
+                <p className="mt-1">
+                  {[player.firstName, player.middleName, player.lastName, player.suffix]
+                    .map((part) => part.trim())
+                    .filter(Boolean)
+                    .join(" ") || "—"}
+                </p>
+                <p className="mt-0.5 break-all">{account.email.trim() || "—"}</p>
+              </div>
+            </section>
+          )}
+
+          {/* Step 4: Documents */}
+          {step === 4 && (
+            <section className="space-y-5" aria-labelledby="player-step-documents">
+              <div>
+                <h2 id="player-step-documents" className="text-lg font-semibold text-foreground">
+                  Step 4: Required Documents
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Upload a clear copy of your valid ID. Optional supporting documents can be
+                  added below. Accepted formats are PDF, JPEG, and PNG, up to 10 MB per file.
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm">
+                <p className="font-medium text-foreground">Application Summary</p>
+                <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-muted-foreground">
+                  <div>
+                    <dt className="inline">Applicant: </dt>
+                    <dd className="inline text-foreground">
+                      {[player.firstName, player.middleName, player.lastName, player.suffix]
+                        .map((part) => part.trim())
+                        .filter(Boolean)
+                        .join(" ") || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline">Account Email: </dt>
+                    <dd className="inline text-foreground break-all">
+                      {account.email.trim() || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline">Organization: </dt>
+                    <dd className="inline text-foreground">
+                      {approvedOrganizations.find(
+                        (organization) =>
+                          String(organization.organizationID) === organizationID
+                      )?.name ?? "Independent"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline">Selected Documents: </dt>
+                    <dd className="inline text-foreground">
+                      {buildDocumentRequests().length}
+                    </dd>
+                  </div>
+                </dl>
+                {applicationId !== null && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Draft application #{applicationId} is saved. You can adjust your details or
+                    documents and submit again.
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-4">
+                {REQUIRED_DOCUMENTS.map((document) => {
+                  const selectedFile = requiredFiles[document.key];
+                  return (
+                    <div key={document.key} className="rounded-lg border border-border p-4">
+                      <label
+                        htmlFor={`player-doc-${document.key}`}
+                        className="block text-sm font-medium text-foreground"
+                      >
+                        {document.label} <span className="text-destructive">*</span>
+                      </label>
+                      <p className="text-xs text-muted-foreground mt-0.5 mb-2">
+                        {document.description}
+                      </p>
+                      <input
+                        id={`player-doc-${document.key}`}
+                        type="file"
+                        accept={APPLICATION_FILE_ACCEPT}
+                        disabled={submitting}
+                        onChange={(event) => handleRequiredFileChange(document.key, event)}
+                        className={fileInputClass}
+                      />
+                      {selectedFile && (
+                        <p className="mt-2 flex items-center gap-2 text-xs text-emerald-700">
+                          <FileText className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+                          <span className="break-all">
+                            {selectedFile.name} ({formatFileSize(selectedFile.size)})
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-medium text-foreground">Additional Documents</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Optional supporting documents (PDF, JPEG, or PNG, up to 10 MB each).
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={addExtraDoc}
+                    disabled={submitting || extraDocs.length >= 8}
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    Add Document
+                  </Button>
+                </div>
+
+                {extraDocs.map((extra, index) => (
+                  <div
+                    key={extra.id}
+                    className="rounded-lg border border-border p-4 grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end"
+                  >
+                    <div>
+                      <label
+                        htmlFor={`player-extra-doc-type-${extra.id}`}
+                        className="block text-sm font-medium text-foreground mb-1"
+                      >
+                        Document Type
+                      </label>
+                      <input
+                        id={`player-extra-doc-type-${extra.id}`}
+                        type="text"
+                        maxLength={50}
+                        value={extra.documentType}
+                        disabled={submitting}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setExtraDocs((prev) =>
+                            prev.map((doc) =>
+                              doc.id === extra.id ? { ...doc, documentType: value } : doc
+                            )
+                          );
+                        }}
+                        className={inputClass}
+                        placeholder="e.g. Birth Certificate"
+                        aria-label={`Document type for additional document ${index + 1}`}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor={`player-extra-doc-file-${extra.id}`}
+                        className="block text-sm font-medium text-foreground mb-1"
+                      >
+                        File
+                      </label>
+                      <input
+                        id={`player-extra-doc-file-${extra.id}`}
+                        type="file"
+                        accept={APPLICATION_FILE_ACCEPT}
+                        disabled={submitting}
+                        onChange={(event) => handleExtraFileChange(extra.id, event)}
+                        className={fileInputClass}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => removeExtraDoc(extra.id)}
+                      disabled={submitting}
+                      aria-label={`Remove additional document ${index + 1}`}
+                    >
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      Remove
+                    </Button>
+                    {extra.file && (
+                      <p className="sm:col-span-3 flex items-center gap-2 text-xs text-emerald-700">
+                        <FileText className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+                        <span className="break-all">
+                          {extra.file.name} ({formatFileSize(extra.file.size)})
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {submitError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                >
+                  <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true" />
+                  <span>{submitError}</span>
+                </div>
+              )}
+
+              {submitting && submitProgress && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground"
+                >
+                  <UploadCloud className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+                  <span>{submitProgress}</span>
+                </div>
+              )}
+            </section>
+          )}
+
+          <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
             {step > 1 && (
-              <Button type="button" variant="outline" className="w-full" onClick={prevStep}>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto"
+                onClick={goToPreviousStep}
+                disabled={submitting}
+              >
                 Back
               </Button>
             )}
-            <Button type="submit" className="w-full" disabled={isRegistering}>
-              {step < 4 ? "Next Step" : (isRegistering ? "Submitting..." : "Complete Registration")}
+            <Button type="submit" className="w-full sm:flex-1" disabled={submitting}>
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+              {step < 4
+                ? "Next Step"
+                : submitting
+                ? submitProgress || "Submitting..."
+                : applicationId !== null
+                ? "Retry Submission"
+                : "Submit Application"}
             </Button>
           </div>
         </form>
 
-        <p className="text-xs text-muted-foreground text-center mt-6">
-          Already have an Account?{" "}
-          <Link to="/login" className="text-primary underline hover:text-primary/90">
-            Login here
-          </Link>
-        </p>
+        <div className="mt-6 border-t border-border pt-4 text-center text-sm text-muted-foreground space-y-2">
+          <p>
+            Already have an account?{" "}
+            <Link to="/login" className="text-primary underline hover:text-primary/90">
+              Login here
+            </Link>
+          </p>
+          <div className="rounded-lg border border-border bg-muted/40 p-3">
+            <p>Registering an organization?</p>
+            <Link
+              to="/register/organization"
+              className="font-medium text-primary underline hover:text-primary/90"
+            >
+              Apply as an organization
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   );

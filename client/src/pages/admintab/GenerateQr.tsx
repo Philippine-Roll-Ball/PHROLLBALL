@@ -1,26 +1,28 @@
 import { useState } from "react";
-import { Download, QrCode as QrIcon, Save, Eye, Layers, X, CheckCircle2 } from "lucide-react";
+import axios from "axios";
+import { CheckCircle2, Download, Eye, Layers, Loader2, QrCode as QrIcon, Save, X } from "lucide-react";
 import JSZip from "jszip";
 import { useAuth } from "@/hook/useAuth";
+import { apiClient } from "@/services/apiClient";
+import { getApiErrorMessage } from "@/lib/apiError";
+import {
+  QR_ENTITY_TYPES,
+  getQrEntityType,
+  validateQrContent,
+  type QrContentFieldDefinition,
+  type QrContentValues,
+  type QrFieldErrors,
+} from "@/lib/qrContentSchema";
 
-const ENTITY_TYPES = [
-  { id: "member", label: "Member", placeholder: "e.g., MEM-2026-0001", bulkPattern: "MEM-2026-{n}" },
-  { id: "player", label: "Player", placeholder: "e.g., PLY-2026-0089", bulkPattern: "PLY-2026-{n}" },
-  { id: "coach", label: "Coach", placeholder: "e.g., CCH-2026-0012", bulkPattern: "CCH-2026-{n}" },
-  { id: "team", label: "Team", placeholder: "e.g., TM-MANILA-0001", bulkPattern: "TM-{n}" },
-  { id: "event", label: "Event", placeholder: "e.g., EVT-NAT-2026", bulkPattern: "EVT-2026-{n}" },
-  { id: "document", label: "Document", placeholder: "e.g., DOC-CERT-0001", bulkPattern: "DOC-{n}" },
-  { id: "certificate", label: "Certificate", placeholder: "e.g., CERT-LRBFC-2026-001", bulkPattern: "CERT-LRBFC-2026-{n}" },
-];
 const PUBLIC_BASE_URL = import.meta.env.VITE_CLIENT_URL;
-const BASE_URL = import.meta.env.VITE_API_URL;
 
 const generateSecureToken = () => window.crypto.randomUUID().replace(/-/g, "");
 
 type QrItem = {
-  id: string; // the record ID, e.g. CERT-LRBFC-2026-001
+  id: string;
   token: string;
   qrUrl: string;
+  content: QrContentValues;
   status: "pending" | "registering" | "registered" | "error";
   errorMsg?: string;
 };
@@ -29,7 +31,108 @@ type QrBulkResult = {
   data: string;
   success: boolean;
   message: string;
+  errors?: Record<string, string> | null;
 };
+
+function extractServerFieldErrors(error: unknown): QrFieldErrors {
+  if (!axios.isAxiosError(error)) return {};
+  const data: unknown = error.response?.data;
+  if (!data || typeof data !== "object" || !("errors" in data)) return {};
+  const rawErrors = (data as { errors?: unknown }).errors;
+  if (!rawErrors || typeof rawErrors !== "object") return {};
+  const result: QrFieldErrors = {};
+  for (const [key, value] of Object.entries(rawErrors as Record<string, unknown>)) {
+    if (typeof value === "string" && value.trim()) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+function buildVerificationUrl(entityType: string, data: string, token: string): string {
+  const base = PUBLIC_BASE_URL || window.location.origin;
+  const params = new URLSearchParams({ type: entityType, data, token });
+  return `${base}/verify?${params.toString()}`;
+}
+
+function buildQrImageUrl(entityType: string, data: string, token: string): string {
+  const verificationUrl = buildVerificationUrl(entityType, data, token);
+  return `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
+    verificationUrl
+  )}`;
+}
+
+function ContentFieldInputs({
+  fields,
+  values,
+  errors,
+  onChange,
+  disabled = false,
+  idPrefix,
+}: {
+  fields: QrContentFieldDefinition[];
+  values: QrContentValues;
+  errors: QrFieldErrors;
+  onChange: (key: string, value: string) => void;
+  disabled?: boolean;
+  idPrefix: string;
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {fields.map((field) => {
+        const id = `${idPrefix}-${field.key}`;
+        const error = errors[field.key];
+        const errorId = `${id}-error`;
+        const value = values[field.key] ?? "";
+        const wide = field.key === "subject" || field.type === "text";
+
+        return (
+          <div key={field.key} className={wide ? "sm:col-span-2" : ""}>
+            <label htmlFor={id} className="mb-1 block text-sm font-medium">
+              {field.label}
+              {field.required ? <span className="text-destructive"> *</span> : <span className="text-muted-foreground"> (optional)</span>}
+            </label>
+            {field.type === "select" ? (
+              <select
+                id={id}
+                value={value}
+                disabled={disabled}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? errorId : undefined}
+                onChange={(event) => onChange(field.key, event.target.value)}
+                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              >
+                <option value="">Select {field.label.toLowerCase()}...</option>
+                {(field.options ?? []).map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id={id}
+                type={field.type === "date" ? "date" : "text"}
+                value={value}
+                disabled={disabled}
+                maxLength={field.type === "text" ? field.maxLength : undefined}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? errorId : undefined}
+                onChange={(event) => onChange(field.key, event.target.value)}
+                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              />
+            )}
+            {error && (
+              <p id={errorId} role="alert" className="mt-1 text-xs text-red-600">
+                {error}
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function GenerateQR() {
   const { user } = useAuth();
@@ -37,35 +140,33 @@ export function GenerateQR() {
   const [mode, setMode] = useState<"single" | "bulk">("single");
 
   // ---------- SINGLE MODE STATE ----------
-  const [selectedEntity, setSelectedEntity] = useState(ENTITY_TYPES[0].id);
+  const [selectedEntity, setSelectedEntity] = useState(QR_ENTITY_TYPES[0].id);
   const [inputValue, setInputValue] = useState("");
+  const [content, setContent] = useState<QrContentValues>({});
+  const [fieldErrors, setFieldErrors] = useState<QrFieldErrors>({});
+  const [recordIdError, setRecordIdError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [securityToken, setSecurityToken] = useState<string>("");
+  const [securityToken, setSecurityToken] = useState("");
   const [isRegistered, setIsRegistered] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const activeEntity = ENTITY_TYPES.find((e) => e.id === selectedEntity);
+  const activeEntity = getQrEntityType(selectedEntity) ?? QR_ENTITY_TYPES[0];
 
   // ---------- BULK MODE STATE ----------
-  const [bulkEntity, setBulkEntity] = useState(ENTITY_TYPES[0].id);
-  const activeBulkEntity = ENTITY_TYPES.find((e) => e.id === bulkEntity);
+  const [bulkEntity, setBulkEntity] = useState(QR_ENTITY_TYPES[0].id);
+  const activeBulkEntity = getQrEntityType(bulkEntity) ?? QR_ENTITY_TYPES[0];
 
-  const [pattern, setPattern] = useState(activeBulkEntity?.bulkPattern ?? "{n}");
+  const [pattern, setPattern] = useState(activeBulkEntity.bulkPattern);
   const [rangeStart, setRangeStart] = useState(1);
   const [rangeEnd, setRangeEnd] = useState(65);
   const [padLength, setPadLength] = useState(3);
+  const [bulkContent, setBulkContent] = useState<QrContentValues>({});
+  const [bulkFieldErrors, setBulkFieldErrors] = useState<QrFieldErrors>({});
   const [bulkItems, setBulkItems] = useState<QrItem[]>([]);
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [isBulkRegistering, setIsBulkRegistering] = useState(false);
   const [isZipping, setIsZipping] = useState(false);
-
-  const buildQrUrl = (data: string, token: string) => {
-    const verificationUrl = `${PUBLIC_BASE_URL}/verify?type=${bulkEntity}&data=${data}&token=${token}`;
-    return `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
-      verificationUrl
-    )}`;
-  };
 
   const generateBulkIds = (): string[] => {
     const ids: string[] = [];
@@ -76,56 +177,93 @@ export function GenerateQR() {
     return ids;
   };
 
-  // ---------- SINGLE MODE HANDLERS ----------
-  const handlePreview = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputValue.trim()) return;
-
-    setError(null);
+  const resetSinglePreview = () => {
+    setPreviewUrl(null);
     setIsRegistered(false);
+    setSecurityToken("");
+  };
 
+  // ---------- SINGLE MODE HANDLERS ----------
+  const handleEntityChange = (entityId: string) => {
+    setSelectedEntity(entityId);
+    setContent({});
+    setFieldErrors({});
+    setRecordIdError(null);
+    setError(null);
+    resetSinglePreview();
+  };
+
+  const handleSingleContentChange = (key: string, value: string) => {
+    setContent((prev) => ({ ...prev, [key]: value }));
+    setFieldErrors((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    resetSinglePreview();
+  };
+
+  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setInputValue(event.target.value);
+    setRecordIdError(null);
+    resetSinglePreview();
+  };
+
+  const handlePreview = (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setRecordIdError(null);
+
+    const trimmedData = inputValue.trim();
+    if (!trimmedData) {
+      setRecordIdError("Record ID / Tracking Number is required.");
+      return;
+    }
+
+    const validation = validateQrContent(selectedEntity, content);
+    if (!validation.valid) {
+      setFieldErrors(validation.errors);
+      setError("Please correct the highlighted content fields before previewing.");
+      return;
+    }
+
+    setFieldErrors({});
     const newToken = generateSecureToken();
     setSecurityToken(newToken);
-
-    const verificationUrl = `${PUBLIC_BASE_URL}/verify?type=${selectedEntity}&data=${inputValue}&token=${newToken}`;
-    setPreviewUrl(
-      `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
-        verificationUrl
-      )}`
-    );
+    setPreviewUrl(buildQrImageUrl(selectedEntity, trimmedData, newToken));
+    setIsRegistered(false);
   };
 
   const handleRegister = async () => {
-    if (isLoading || isRegistered) return;
-    setIsLoading(true);
+    if (isLoading || isRegistered || !previewUrl) return;
     setError(null);
 
+    const trimmedData = inputValue.trim();
+    const validation = validateQrContent(selectedEntity, content);
+    if (!trimmedData || !validation.valid) {
+      setRecordIdError(trimmedData ? null : "Record ID / Tracking Number is required.");
+      setFieldErrors(validation.errors);
+      setError("Please correct the highlighted fields before registering.");
+      return;
+    }
+
+    setIsLoading(true);
     try {
-      const authToken = await localStorage.getItem("jwtToken");
-
-      const response = await fetch(`${BASE_URL}/api/qr/register`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          entityType: selectedEntity,
-          data: inputValue,
-          securityToken: securityToken,
-          createdByEmail,
-        }),
+      await apiClient.post("api/qr/register", {
+        entityType: selectedEntity,
+        data: trimmedData,
+        securityToken,
+        createdByEmail,
+        content: validation.normalized,
       });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`${errorText}`);
-      }
-
       setIsRegistered(true);
     } catch (err) {
-      console.error("QR Registration Error:", err);
-      setError(err.message || "Something went wrong.");
+      const serverErrors = extractServerFieldErrors(err);
+      if (Object.keys(serverErrors).length > 0) {
+        setFieldErrors(serverErrors);
+      }
+      setError(getApiErrorMessage(err, "Something went wrong while registering the QR code."));
     } finally {
       setIsLoading(false);
     }
@@ -135,30 +273,49 @@ export function GenerateQR() {
     if (!previewUrl || !isRegistered) return;
     try {
       const response = await fetch(previewUrl);
+      if (!response.ok) throw new Error("QR image could not be downloaded.");
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `QR-${selectedEntity}-${inputValue}.png`;
+      link.download = `QR-${selectedEntity}-${inputValue.trim()}.png`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error("Error downloading the QR code", error);
+    } catch {
+      setError("Unable to download the QR code image. Please try again.");
     }
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setInputValue(e.target.value);
-    setPreviewUrl(null);
-    setIsRegistered(false);
+  // ---------- BULK MODE HANDLERS ----------
+  const handleBulkEntityChange = (entityId: string) => {
+    setBulkEntity(entityId);
+    const entity = getQrEntityType(entityId);
+    if (entity) setPattern(entity.bulkPattern);
+    setBulkContent({});
+    setBulkFieldErrors({});
+    setBulkItems([]);
+    setBulkError(null);
   };
 
-  // ---------- BULK MODE HANDLERS ----------
-  const handleBulkPreview = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleBulkContentChange = (key: string, value: string) => {
+    setBulkContent((prev) => ({ ...prev, [key]: value }));
+    setBulkFieldErrors((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    // Content is attached to every previewed item; force a fresh preview.
+    setBulkItems([]);
     setBulkError(null);
+  };
+
+  const handleBulkPreview = (event: React.FormEvent) => {
+    event.preventDefault();
+    setBulkError(null);
+    setBulkFieldErrors({});
 
     if (!pattern.includes("{n}")) {
       setBulkError("Pattern must include {n} as a placeholder, e.g. CERT-LRBFC-2026-{n}");
@@ -174,13 +331,21 @@ export function GenerateQR() {
       return;
     }
 
+    const validation = validateQrContent(bulkEntity, bulkContent);
+    if (!validation.valid) {
+      setBulkFieldErrors(validation.errors);
+      setBulkError("Please correct the highlighted content fields before previewing the batch.");
+      return;
+    }
+
     const ids = generateBulkIds();
     const items: QrItem[] = ids.map((id) => {
       const token = generateSecureToken();
       return {
         id,
         token,
-        qrUrl: buildQrUrl(id, token),
+        qrUrl: buildQrImageUrl(bulkEntity, id, token),
+        content: { ...validation.normalized },
         status: "pending",
       };
     });
@@ -188,43 +353,29 @@ export function GenerateQR() {
     setBulkItems(items);
   };
 
-  // Registers the whole batch in a single request to /api/qr/register-bulk
   const handleBulkRegisterAll = async () => {
     if (isBulkRegistering || bulkItems.length === 0) return;
     setIsBulkRegistering(true);
     setBulkError(null);
 
-    // mark everything as "registering" so the UI shows it's in flight
-    setBulkItems((prev) => prev.map((it) => ({ ...it, status: "registering" })));
+    setBulkItems((prev) => prev.map((item) => ({ ...item, status: "registering", errorMsg: undefined })));
 
     try {
-      const authToken = await localStorage.getItem("jwtToken");
-
-      const response = await fetch(`${BASE_URL}/api/qr/register-bulk`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
+      const response = await apiClient.post<{ message: string; results: QrBulkResult[] }>(
+        "api/qr/register-bulk",
+        {
           items: bulkItems.map((item) => ({
             entityType: bulkEntity,
             data: item.id,
             securityToken: item.token,
             createdByEmail,
+            content: item.content,
           })),
-        }),
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(errorText || "Bulk registration failed");
-      }
-
-      const result = await response.json();
+        }
+      );
 
       const resultMap = new Map<string, QrBulkResult>(
-        result.results.map((r: QrBulkResult) => [r.data, r])
+        (response.data.results ?? []).map((result) => [result.data, result])
       );
 
       setBulkItems((prev) =>
@@ -233,20 +384,23 @@ export function GenerateQR() {
           if (!match) {
             return { ...item, status: "error", errorMsg: "No result returned for this item" };
           }
+          const errorMessage = match.success
+            ? undefined
+            : match.errors && Object.keys(match.errors).length > 0
+            ? Object.values(match.errors)[0]
+            : match.message;
           return {
             ...item,
             status: match.success ? "registered" : "error",
-            errorMsg: match.success ? undefined : match.message,
+            errorMsg: errorMessage,
           };
         })
       );
     } catch (err) {
-      console.error("Bulk QR Registration Error:", err);
-      setBulkError(err.message || "Something went wrong registering the batch.");
-      // revert anything still stuck on "registering" back to an error state
+      setBulkError(getApiErrorMessage(err, "Something went wrong registering the batch."));
       setBulkItems((prev) =>
-        prev.map((it) =>
-          it.status === "registering" ? { ...it, status: "error", errorMsg: "Request failed" } : it
+        prev.map((item) =>
+          item.status === "registering" ? { ...item, status: "error", errorMsg: "Request failed" } : item
         )
       );
     } finally {
@@ -255,21 +409,22 @@ export function GenerateQR() {
   };
 
   const handleBulkDownloadZip = async () => {
-    const registeredItems = bulkItems.filter((it) => it.status === "registered");
+    const registeredItems = bulkItems.filter((item) => item.status === "registered");
     if (registeredItems.length === 0) return;
 
     setIsZipping(true);
+    setBulkError(null);
     try {
       const zip = new JSZip();
       const folder = zip.folder(`QR-${bulkEntity}-batch`);
 
-      // fetch images with limited concurrency so we don't open too many connections at once
       const CONCURRENCY = 6;
       const queue = [...registeredItems.keys()];
 
-      const fetchOne = async (i: number) => {
-        const item = registeredItems[i];
+      const fetchOne = async (index: number) => {
+        const item = registeredItems[index];
         const response = await fetch(item.qrUrl);
+        if (!response.ok) throw new Error("QR image download failed.");
         const blob = await response.blob();
         folder?.file(`QR-${bulkEntity}-${item.id}.png`, blob);
       };
@@ -284,8 +439,8 @@ export function GenerateQR() {
 
       await Promise.all(workers);
 
-      const content = await zip.generateAsync({ type: "blob" });
-      const url = window.URL.createObjectURL(content);
+      const zipBlob = await zip.generateAsync({ type: "blob" });
+      const url = window.URL.createObjectURL(zipBlob);
       const link = document.createElement("a");
       link.href = url;
       link.download = `QR-${bulkEntity}-batch-${rangeStart}-${rangeEnd}.zip`;
@@ -293,8 +448,7 @@ export function GenerateQR() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-    } catch (err) {
-      console.error("Error zipping QR codes", err);
+    } catch {
       setBulkError("Something went wrong while building the zip file.");
     } finally {
       setIsZipping(false);
@@ -304,22 +458,25 @@ export function GenerateQR() {
   const clearBulk = () => {
     setBulkItems([]);
     setBulkError(null);
+    setBulkFieldErrors({});
   };
 
-  const registeredCount = bulkItems.filter((it) => it.status === "registered").length;
-  const errorCount = bulkItems.filter((it) => it.status === "error").length;
+  const registeredCount = bulkItems.filter((item) => item.status === "registered").length;
+  const errorCount = bulkItems.filter((item) => item.status === "error").length;
   const allDone =
-    bulkItems.length > 0 && bulkItems.every((it) => it.status === "registered" || it.status === "error");
+    bulkItems.length > 0 && bulkItems.every((item) => item.status === "registered" || item.status === "error");
+  const previewContent = activeEntity.fields
+    .map((field) => ({ field, value: (content[field.key] ?? "").trim() }))
+    .filter((entry) => entry.value.length > 0);
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      {/* Mode toggle */}
-      <div className="flex gap-2 bg-muted p-1 rounded-lg w-fit" role="group" aria-label="QR generation mode">
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="flex w-fit gap-2 rounded-lg bg-muted p-1" role="group" aria-label="QR generation mode">
         <button
           type="button"
           onClick={() => setMode("single")}
           aria-pressed={mode === "single"}
-          className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
+          className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
             mode === "single" ? "bg-card shadow-sm" : "text-muted-foreground"
           }`}
         >
@@ -329,51 +486,51 @@ export function GenerateQR() {
           type="button"
           onClick={() => setMode("bulk")}
           aria-pressed={mode === "bulk"}
-          className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${
+          className={`flex items-center gap-1.5 rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
             mode === "bulk" ? "bg-card shadow-sm" : "text-muted-foreground"
           }`}
         >
-          <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+          <Layers className="h-3.5 w-3.5" aria-hidden="true" />
           Bulk
         </button>
       </div>
 
       {mode === "single" ? (
         <>
-          <div className="bg-card rounded-xl border p-6">
+          <div className="rounded-xl border bg-card p-6">
             <div className="mb-6">
-              <h2 className="text-xl font-display flex items-center gap-2">
-                <QrIcon className="w-5 h-5 text-primary" />
+              <h2 className="flex items-center gap-2 font-display text-xl">
+                <QrIcon className="h-5 w-5 text-primary" aria-hidden="true" />
                 Create Secure Verification QR
               </h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                Generates a QR code with a randomized security token to prevent document forgery.
+              <p className="mt-1 text-sm text-muted-foreground">
+                Enter the record identifier and the content that will be shown when the QR is verified. Content is
+                stored securely and is never included in the QR link.
               </p>
             </div>
 
             {error && (
-              <div className="mb-4 p-3 text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg">
+              <div
+                role="alert"
+                className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
                 {error}
               </div>
             )}
 
-            <form onSubmit={handlePreview} className="space-y-4">
+            <form onSubmit={handlePreview} className="space-y-5">
               <div>
-                <label htmlFor="single-entity-type" className="block text-sm font-medium mb-1">
+                <label htmlFor="single-entity-type" className="mb-1 block text-sm font-medium">
                   Entity Type
                 </label>
                 <select
                   id="single-entity-type"
                   value={selectedEntity}
-                  onChange={(e) => {
-                    setSelectedEntity(e.target.value);
-                    setPreviewUrl(null);
-                    setIsRegistered(false);
-                  }}
-                  className="w-full px-4 py-2 border rounded-lg bg-background focus:ring-2 focus:ring-primary/50"
+                  onChange={(event) => handleEntityChange(event.target.value)}
+                  className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   disabled={isLoading}
                 >
-                  {ENTITY_TYPES.map((entity) => (
+                  {QR_ENTITY_TYPES.map((entity) => (
                     <option key={entity.id} value={entity.id}>
                       {entity.label}
                     </option>
@@ -382,8 +539,8 @@ export function GenerateQR() {
               </div>
 
               <div>
-                <label htmlFor="single-record-id" className="block text-sm font-medium mb-1">
-                  Record ID / Tracking Number
+                <label htmlFor="single-record-id" className="mb-1 block text-sm font-medium">
+                  Record ID / Tracking Number <span className="text-destructive">*</span>
                 </label>
                 <input
                   id="single-record-id"
@@ -391,61 +548,110 @@ export function GenerateQR() {
                   required
                   value={inputValue}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-2 border rounded-lg bg-background focus:ring-2 focus:ring-primary/50"
-                  placeholder={activeEntity?.placeholder}
+                  aria-invalid={Boolean(recordIdError)}
+                  aria-describedby={recordIdError ? "single-record-id-error" : undefined}
+                  className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  placeholder={activeEntity.placeholder}
                   disabled={isLoading}
                 />
+                {recordIdError && (
+                  <p id="single-record-id-error" role="alert" className="mt-1 text-xs text-red-600">
+                    {recordIdError}
+                  </p>
+                )}
               </div>
+
+              <fieldset className="rounded-xl border border-border p-4">
+                <legend className="px-1 text-sm font-semibold text-foreground">Verification Content</legend>
+                <p className="mb-4 text-xs text-muted-foreground">
+                  These details are validated and shown on the public verification page after a successful scan.
+                </p>
+                <ContentFieldInputs
+                  fields={activeEntity.fields}
+                  values={content}
+                  errors={fieldErrors}
+                  onChange={handleSingleContentChange}
+                  disabled={isLoading}
+                  idPrefix="single-content"
+                />
+              </fieldset>
 
               <button
                 type="submit"
                 disabled={!inputValue.trim() || isLoading}
-                className="w-full flex justify-center items-center gap-2 bg-secondary text-secondary-foreground py-2 rounded-lg font-medium hover:bg-secondary/80 disabled:opacity-50 transition-colors mt-4"
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-secondary py-2 font-medium text-secondary-foreground transition-colors hover:bg-secondary/80 disabled:opacity-50"
               >
-                <Eye className="w-4 h-4" />
+                <Eye className="h-4 w-4" aria-hidden="true" />
                 Preview QR Code
               </button>
             </form>
           </div>
 
           {previewUrl && (
-            <div className="bg-card rounded-xl border p-6 text-center animate-in fade-in slide-in-from-bottom-4">
-              <h3 className="font-medium mb-2 capitalize">
-                {isRegistered ? "Secure QR Code Registered!" : "QR Code Preview"}
-              </h3>
-              <p className="text-xs text-muted-foreground mb-4 break-all bg-muted p-2 rounded">
-                <strong>URL:</strong> {PUBLIC_BASE_URL}/verify?type={selectedEntity}&data={inputValue}&token=
-                {securityToken}
+            <div className="animate-in space-y-4 rounded-xl border bg-card p-6 text-center fade-in slide-in-from-bottom-4">
+              <div>
+                <h3 className="font-medium">{isRegistered ? "Secure QR Code Registered!" : "QR Code Preview"}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {isRegistered
+                    ? "This QR is registered and can be downloaded."
+                    : "Unregistered preview — this QR is not valid until it is registered."}
+                </p>
+              </div>
+
+              <p className="break-all rounded bg-muted p-2 text-xs text-muted-foreground">
+                <strong>URL:</strong> {buildVerificationUrl(selectedEntity, inputValue.trim(), securityToken)}
               </p>
 
               <div
-                className={`p-4 inline-block rounded-xl border shadow-sm mb-6 transition-colors duration-300 ${
-                  isRegistered ? "bg-green-50 border-green-200" : "bg-white"
+                className={`inline-block rounded-xl border p-4 shadow-sm transition-colors duration-300 ${
+                  isRegistered ? "border-green-200 bg-green-50" : "border-border bg-white"
                 }`}
               >
                 <img
                   src={previewUrl}
                   alt="Generated QR Code"
-                  className={`w-48 h-48 object-contain ${!isRegistered && "opacity-80 grayscale-[30%]"}`}
+                  className={`h-48 w-48 object-contain ${!isRegistered ? "opacity-80 grayscale-[30%]" : ""}`}
                 />
               </div>
 
-              <div className="flex flex-col sm:flex-row justify-center gap-3">
+              {previewContent.length > 0 && (
+                <div className="rounded-lg border border-border bg-muted/30 p-4 text-left">
+                  <h4 className="text-sm font-semibold text-foreground">Registered content</h4>
+                  <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {previewContent.map(({ field, value }) => (
+                      <div key={field.key}>
+                        <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                          {field.label}
+                        </dt>
+                        <dd className="break-words text-sm text-foreground">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
+
+              <div className="flex flex-col justify-center gap-3 sm:flex-row">
                 {!isRegistered ? (
                   <button
-                    onClick={handleRegister}
+                    type="button"
+                    onClick={() => void handleRegister()}
                     disabled={isLoading || isRegistered}
-                    className="inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground px-6 py-2 rounded-lg font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-2 font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
                   >
-                    <Save className="w-4 h-4" />
+                    {isLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Save className="h-4 w-4" aria-hidden="true" />
+                    )}
                     {isLoading ? "Saving..." : "Register to Database"}
                   </button>
                 ) : (
                   <button
-                    onClick={handleDownload}
-                    className="inline-flex items-center justify-center gap-2 bg-green-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-green-700 transition-colors"
+                    type="button"
+                    onClick={() => void handleDownload()}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 px-6 py-2 font-medium text-white transition-colors hover:bg-green-700"
                   >
-                    <Download className="w-4 h-4" />
+                    <Download className="h-4 w-4" aria-hidden="true" />
                     Download Verified QR
                   </button>
                 )}
@@ -455,43 +661,40 @@ export function GenerateQR() {
         </>
       ) : (
         <>
-          {/* BULK MODE */}
-          <div className="bg-card rounded-xl border p-6">
+          <div className="rounded-xl border bg-card p-6">
             <div className="mb-6">
-              <h2 className="text-xl font-display flex items-center gap-2">
-                <Layers className="w-5 h-5 text-primary" />
+              <h2 className="flex items-center gap-2 font-display text-xl">
+                <Layers className="h-5 w-5 text-primary" aria-hidden="true" />
                 Bulk Generate Verification QRs
               </h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                Generate a numbered range of QR codes at once, e.g. CERT-LRBFC-2026-001 through
-                CERT-LRBFC-2026-065.
+              <p className="mt-1 text-sm text-muted-foreground">
+                Generate a numbered range of QR codes at once. The verification content below is stored with every QR
+                code in the batch.
               </p>
             </div>
 
             {bulkError && (
-              <div className="mb-4 p-3 text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg">
+              <div
+                role="alert"
+                className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
                 {bulkError}
               </div>
             )}
 
-            <form onSubmit={handleBulkPreview} className="space-y-4">
+            <form onSubmit={handleBulkPreview} className="space-y-5">
               <div>
-                <label htmlFor="bulk-entity-type" className="block text-sm font-medium mb-1">
+                <label htmlFor="bulk-entity-type" className="mb-1 block text-sm font-medium">
                   Entity Type
                 </label>
                 <select
                   id="bulk-entity-type"
                   value={bulkEntity}
-                  onChange={(e) => {
-                    const newEntityId = e.target.value;
-                    setBulkEntity(newEntityId);
-                    const entity = ENTITY_TYPES.find((en) => en.id === newEntityId);
-                    if (entity) setPattern(entity.bulkPattern);
-                  }}
+                  onChange={(event) => handleBulkEntityChange(event.target.value)}
                   disabled={isBulkRegistering}
-                  className="w-full px-4 py-2 border rounded-lg bg-background focus:ring-2 focus:ring-primary/50"
+                  className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {ENTITY_TYPES.map((entity) => (
+                  {QR_ENTITY_TYPES.map((entity) => (
                     <option key={entity.id} value={entity.id}>
                       {entity.label}
                     </option>
@@ -499,8 +702,24 @@ export function GenerateQR() {
                 </select>
               </div>
 
+              <fieldset className="rounded-xl border border-border p-4">
+                <legend className="px-1 text-sm font-semibold text-foreground">Shared Verification Content</legend>
+                <p className="mb-4 text-xs text-muted-foreground">
+                  These content details apply to every QR code in this batch. For unique recipients, generate each
+                  document individually or use a separate batch per recipient.
+                </p>
+                <ContentFieldInputs
+                  fields={activeBulkEntity.fields}
+                  values={bulkContent}
+                  errors={bulkFieldErrors}
+                  onChange={handleBulkContentChange}
+                  disabled={isBulkRegistering}
+                  idPrefix="bulk-content"
+                />
+              </fieldset>
+
               <div>
-                <label htmlFor="bulk-id-pattern" className="block text-sm font-medium mb-1">
+                <label htmlFor="bulk-id-pattern" className="mb-1 block text-sm font-medium">
                   ID Pattern
                 </label>
                 <input
@@ -508,42 +727,42 @@ export function GenerateQR() {
                   type="text"
                   required
                   value={pattern}
-                  onChange={(e) => setPattern(e.target.value)}
-                  className="w-full px-4 py-2 border rounded-lg bg-background focus:ring-2 focus:ring-primary/50"
-                  placeholder={`${activeBulkEntity?.label.toUpperCase()}-{n}`}
+                  onChange={(event) => setPattern(event.target.value)}
+                  className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  placeholder={`${activeBulkEntity.label.toUpperCase()}-{n}`}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Use <code>{"{n}"}</code> as the placeholder for the running number.
                 </p>
               </div>
 
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label htmlFor="bulk-range-start" className="block text-sm font-medium mb-1">
+                  <label htmlFor="bulk-range-start" className="mb-1 block text-sm font-medium">
                     Start
                   </label>
                   <input
                     id="bulk-range-start"
                     type="number"
                     value={rangeStart}
-                    onChange={(e) => setRangeStart(Number(e.target.value))}
-                    className="w-full px-4 py-2 border rounded-lg bg-background focus:ring-2 focus:ring-primary/50"
+                    onChange={(event) => setRangeStart(Number(event.target.value))}
+                    className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
                 <div>
-                  <label htmlFor="bulk-range-end" className="block text-sm font-medium mb-1">
+                  <label htmlFor="bulk-range-end" className="mb-1 block text-sm font-medium">
                     End
                   </label>
                   <input
                     id="bulk-range-end"
                     type="number"
                     value={rangeEnd}
-                    onChange={(e) => setRangeEnd(Number(e.target.value))}
-                    className="w-full px-4 py-2 border rounded-lg bg-background focus:ring-2 focus:ring-primary/50"
+                    onChange={(event) => setRangeEnd(Number(event.target.value))}
+                    className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
                 <div>
-                  <label htmlFor="bulk-zero-pad" className="block text-sm font-medium mb-1">
+                  <label htmlFor="bulk-zero-pad" className="mb-1 block text-sm font-medium">
                     Zero-pad to
                   </label>
                   <input
@@ -552,8 +771,8 @@ export function GenerateQR() {
                     min={1}
                     max={6}
                     value={padLength}
-                    onChange={(e) => setPadLength(Number(e.target.value))}
-                    className="w-full px-4 py-2 border rounded-lg bg-background focus:ring-2 focus:ring-primary/50"
+                    onChange={(event) => setPadLength(Number(event.target.value))}
+                    className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
               </div>
@@ -567,92 +786,94 @@ export function GenerateQR() {
               <button
                 type="submit"
                 disabled={isBulkRegistering}
-                className="w-full flex justify-center items-center gap-2 bg-secondary text-secondary-foreground py-2 rounded-lg font-medium hover:bg-secondary/80 disabled:opacity-50 transition-colors mt-4"
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-secondary py-2 font-medium text-secondary-foreground transition-colors hover:bg-secondary/80 disabled:opacity-50"
               >
-                <Eye className="w-4 h-4" />
+                <Eye className="h-4 w-4" aria-hidden="true" />
                 Preview Batch
               </button>
             </form>
           </div>
 
           {bulkItems.length > 0 && (
-            <div className="bg-card rounded-xl border p-6 space-y-4">
-              <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="space-y-4 rounded-xl border bg-card p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-medium">
                     {bulkItems.length} QR codes ready
                     {registeredCount > 0 && (
-                      <span className="text-green-600 text-sm font-normal ml-2">
+                      <span className="ml-2 text-sm font-normal text-green-700">
                         ({registeredCount} registered{errorCount > 0 ? `, ${errorCount} failed` : ""})
                       </span>
                     )}
                   </h3>
-                  {isBulkRegistering && (
-                    <p className="text-xs text-muted-foreground mt-1">Registering batch...</p>
-                  )}
+                  {isBulkRegistering && <p className="mt-1 text-xs text-muted-foreground">Registering batch...</p>}
                 </div>
                 <div className="flex gap-2">
                   <button
+                    type="button"
                     onClick={clearBulk}
                     disabled={isBulkRegistering}
-                    className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-lg disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                     Clear
                   </button>
                   {!allDone && (
                     <button
-                      onClick={handleBulkRegisterAll}
+                      type="button"
+                      onClick={() => void handleBulkRegisterAll()}
                       disabled={isBulkRegistering}
-                      className="inline-flex items-center gap-2 bg-primary text-primary-foreground px-4 py-1.5 rounded-lg font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors text-sm"
+                      className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
                     >
-                      <Save className="w-3.5 h-3.5" />
+                      <Save className="h-3.5 w-3.5" aria-hidden="true" />
                       {isBulkRegistering ? "Registering..." : "Register All to Database"}
                     </button>
                   )}
                   {registeredCount > 0 && (
                     <button
-                      onClick={handleBulkDownloadZip}
+                      type="button"
+                      onClick={() => void handleBulkDownloadZip()}
                       disabled={isZipping}
-                      className="inline-flex items-center gap-2 bg-green-600 text-white px-4 py-1.5 rounded-lg font-medium hover:bg-green-700 disabled:opacity-50 transition-colors text-sm"
+                      className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:opacity-50"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       {isZipping ? "Zipping..." : `Download ${registeredCount} as ZIP`}
                     </button>
                   )}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[480px] overflow-y-auto pr-1">
+              <div className="grid max-h-[480px] grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
                 {bulkItems.map((item) => (
                   <div
                     key={item.id}
-                    className={`border rounded-lg p-2 text-center relative ${
+                    className={`relative rounded-lg border p-2 text-center ${
                       item.status === "registered"
-                        ? "bg-green-50 border-green-200"
+                        ? "border-green-200 bg-green-50"
                         : item.status === "error"
-                        ? "bg-red-50 border-red-200"
+                        ? "border-red-200 bg-red-50"
                         : "bg-background"
                     }`}
                   >
                     {item.status === "registered" && (
-                      <CheckCircle2 className="w-4 h-4 text-green-600 absolute top-1.5 right-1.5" />
+                      <CheckCircle2
+                        className="absolute right-1.5 top-1.5 h-4 w-4 text-green-600"
+                        aria-hidden="true"
+                      />
                     )}
                     <img
                       src={item.qrUrl}
                       alt={item.id}
-                      className={`w-full aspect-square object-contain mb-1 ${
-                        item.status !== "registered" && "opacity-80 grayscale-[30%]"
+                      className={`mb-1 aspect-square w-full object-contain ${
+                        item.status !== "registered" ? "opacity-80 grayscale-[30%]" : ""
                       }`}
                       loading="lazy"
                     />
-                    <p className="text-[10px] break-all text-muted-foreground leading-tight">{item.id}</p>
-                    {item.status === "registering" && (
-                      <p className="text-[10px] text-primary">Saving...</p>
-                    )}
+                    <p className="break-all text-[10px] leading-tight text-muted-foreground">{item.id}</p>
+                    {item.status === "registering" && <p className="text-[10px] text-primary">Saving...</p>}
                     {item.status === "error" && (
-                      <p className="text-[10px] text-red-500" title={item.errorMsg}>
-                        Failed
+                      <p className="text-[10px] text-red-600" title={item.errorMsg}>
+                        Failed{item.errorMsg ? `: ${item.errorMsg}` : ""}
                       </p>
                     )}
                   </div>

@@ -34,8 +34,6 @@ export const RoleStep = ({ formData, onChange }: Props) => {
                     <option value="" disabled>Choose your role...</option>
                     <option value="Player">Player</option>
                     <option value="Coach">Coach</option>
-                    <option value="Referee">Referee</option>
-                    <option value="Official">Official</option>
                 </select>
             </div>
 

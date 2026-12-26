@@ -1,114 +1,235 @@
 import { Link } from "react-router-dom";
-import { Users, Calendar, Newspaper, Image as ImageIcon, QrCode, ChevronRight, Info } from "lucide-react";
-import { SITE_STATS } from "@/data/siteStats";
-
-const stats = [
-  {
-    label: "Published Events",
-    value: String(SITE_STATS.events),
-    caption: "Visible on the public Events section",
-    icon: Calendar,
-    color: "gradient-blue",
-  },
-  {
-    label: "Published News",
-    value: String(SITE_STATS.news),
-    caption: "Visible on the public News section",
-    icon: Newspaper,
-    color: "gradient-hero",
-  },
-  {
-    label: "Gallery Photos",
-    value: String(SITE_STATS.galleryImages),
-    caption: "Shown in the public Gallery section",
-    icon: ImageIcon,
-    color: "bg-secondary",
-  },
-  {
-    label: "Member Directory",
-    value: "Demo",
-    caption: "Sample records until the member API is connected",
-    icon: Users,
-    color: "gradient-gold",
-  },
-];
+import { useQuery } from "@tanstack/react-query";
+import {
+  BarChart3,
+  Building2,
+  Calendar,
+  ChevronRight,
+  ClipboardCheck,
+  ClipboardList,
+  Image as ImageIcon,
+  Inbox,
+  Newspaper,
+  QrCode,
+  RefreshCw,
+  Users,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { getReportSummary } from "@/services/reportService";
+import { formatDateTimeValue } from "@/lib/contentDate";
+import { getApiErrorMessage } from "@/lib/apiError";
+import { ErrorPanel, LoadingPanel } from "@/pages/admintab/content/shared";
 
 const quickActions = [
+  {
+    title: "Manage Events",
+    description: "Create, publish, and organize PRBA events and registrations.",
+    href: "/admin/content?tab=events",
+    icon: Calendar,
+  },
+  {
+    title: "Manage News",
+    description: "Write and publish announcements and news stories.",
+    href: "/admin/content?tab=news",
+    icon: Newspaper,
+  },
+  {
+    title: "Manage Gallery",
+    description: "Upload images and manage the unified public gallery.",
+    href: "/admin/content?tab=gallery",
+    icon: ImageIcon,
+  },
+  {
+    title: "Review Inquiries",
+    description: "Read and update contact form submissions.",
+    href: "/admin/content?tab=inquiries",
+    icon: Inbox,
+  },
+  {
+    title: "Review Applications",
+    description: "Approve or reject organization and player applications.",
+    href: "/admin/applications",
+    icon: ClipboardList,
+  },
   {
     title: "Generate Verification QR",
     description: "Create single or bulk QR codes with secure verification tokens.",
     href: "/admin/generate-qr",
     icon: QrCode,
   },
-  {
-    title: "Review Member Directory",
-    description: "Browse and filter sample member records.",
-    href: "/admin/members",
-    icon: Users,
-  },
-  {
-    title: "Manage Gallery Uploads",
-    description: "Upload images or review the current gallery service status.",
-    href: "/admin/gallery",
-    icon: ImageIcon,
-  },
 ];
 
 export default function Admin() {
+  const reportQuery = useQuery({
+    queryKey: ["report-summary"],
+    queryFn: getReportSummary,
+  });
+
+  if (reportQuery.isLoading) {
+    return (
+      <div className="p-4 sm:p-6">
+        <LoadingPanel label="Loading dashboard..." />
+      </div>
+    );
+  }
+
+  if (reportQuery.isError || !reportQuery.data) {
+    return (
+      <div className="p-4 sm:p-6">
+        <ErrorPanel
+          message={getApiErrorMessage(reportQuery.error, "Unable to load dashboard data.")}
+          onRetry={() => void reportQuery.refetch()}
+        />
+      </div>
+    );
+  }
+
+  const report = reportQuery.data;
+  const c = report.counts;
+
+  const stats = [
+    {
+      label: "Organizations",
+      value: String(c.totalOrganizations),
+      caption: `${c.approvedOrganizations} approved · ${c.pendingOrganizations} pending`,
+      icon: Building2,
+      color: "gradient-blue",
+    },
+    {
+      label: "Players",
+      value: String(c.totalPlayers),
+      caption: `${c.activeMemberships} active memberships`,
+      icon: Users,
+      color: "gradient-hero",
+    },
+    {
+      label: "Published Events",
+      value: String(c.publishedEvents),
+      caption: `${c.upcomingEvents} upcoming · ${c.totalEvents} total`,
+      icon: Calendar,
+      color: "gradient-gold",
+    },
+    {
+      label: "Published News",
+      value: String(c.publishedNews),
+      caption: `${c.totalNews} total news items`,
+      icon: Newspaper,
+      color: "gradient-hero",
+    },
+    {
+      label: "Gallery Images",
+      value: String(c.publishedGalleryImages),
+      caption: `${c.totalGalleryImages} total managed images`,
+      icon: ImageIcon,
+      color: "bg-secondary",
+    },
+    {
+      label: "Pending Applications",
+      value: String(c.pendingApplications),
+      caption: `${c.totalApplications} applications total`,
+      icon: ClipboardList,
+      color: "gradient-gold",
+    },
+    {
+      label: "Contact Inquiries",
+      value: String(c.totalInquiries),
+      caption: "Submitted through the public contact form",
+      icon: Inbox,
+      color: "gradient-blue",
+    },
+    {
+      label: "Event Registrations",
+      value: String(c.totalEventRegistrations),
+      caption: "Organization event registrations",
+      icon: ClipboardCheck,
+      color: "bg-secondary",
+    },
+  ];
+
   return (
-    <div className="p-4 sm:p-6 space-y-6">
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div className="space-y-6 p-4 sm:p-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-display text-2xl font-bold text-foreground">Dashboard</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Live overview of PRBA records. Updated {formatDateTimeValue(report.generatedAt)}.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void reportQuery.refetch()}
+            disabled={reportQuery.isFetching}
+          >
+            <RefreshCw className={`h-4 w-4 ${reportQuery.isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
+            Refresh
+          </Button>
+          <Button asChild size="sm">
+            <Link to="/admin/reports">
+              <BarChart3 className="h-4 w-4" aria-hidden="true" /> Full Reports
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
-          <div key={stat.label} className="bg-card border border-border rounded-xl p-6">
-            <div className="flex justify-between mb-4">
-              <div className={`w-10 h-10 rounded-lg ${stat.color} flex items-center justify-center`}>
-                <stat.icon className="w-5 h-5 text-white" aria-hidden="true" />
+          <div key={stat.label} className="rounded-xl border border-border bg-card p-5">
+            <div className="mb-3 flex justify-between">
+              <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${stat.color}`}>
+                <stat.icon className="h-5 w-5 text-white" aria-hidden="true" />
               </div>
             </div>
-            <div className="text-3xl font-display text-foreground">{stat.value}</div>
+            <div className="font-display text-3xl text-foreground">{stat.value}</div>
             <div className="text-sm font-medium text-foreground/80">{stat.label}</div>
-            <p className="text-xs text-muted-foreground mt-1">{stat.caption}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{stat.caption}</p>
           </div>
         ))}
       </div>
 
-      {/* Honest status notice */}
-      <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
-        <Info className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" aria-hidden="true" />
-        <div className="text-sm text-muted-foreground">
-          <p className="font-medium text-foreground">Site content overview</p>
-          <p className="mt-1">
-            Events, News, and Settings management are not connected to the backend yet and are hidden
-            from the admin navigation. Content counts above reflect what is currently published on the
-            public website.
-          </p>
-        </div>
-      </div>
-
-      {/* Quick actions */}
-      <div className="bg-card border border-border rounded-xl p-6">
-        <h2 className="text-xl font-display mb-4 text-foreground">Admin Tools</h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          {quickActions.map((action) => (
-            <Link
-              key={action.href}
-              to={action.href}
-              className="group rounded-xl border border-border p-4 hover:border-primary/40 hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <div className="flex items-center justify-between mb-3">
-                <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                  <action.icon className="w-4 h-4" aria-hidden="true" />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="rounded-xl border border-border bg-card p-6 lg:col-span-2">
+          <h2 className="mb-4 font-display text-xl text-foreground">Quick Actions</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {quickActions.map((action) => (
+              <Link
+                key={action.href}
+                to={action.href}
+                className="group rounded-xl border border-border p-4 transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <action.icon className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true" />
                 </div>
-                <ChevronRight
-                  className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors"
-                  aria-hidden="true"
-                />
-              </div>
-              <h3 className="font-semibold text-foreground text-sm">{action.title}</h3>
-              <p className="text-sm text-muted-foreground mt-1">{action.description}</p>
-            </Link>
-          ))}
+                <h3 className="text-sm font-semibold text-foreground">{action.title}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{action.description}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-6">
+          <h2 className="mb-4 font-display text-xl text-foreground">Recent Activity</h2>
+          {report.recentActivity.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No recent activity yet.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {report.recentActivity.slice(0, 8).map((activity, index) => (
+                <li key={`${activity.type}-${activity.timestamp}-${index}`} className="py-3">
+                  <p className="text-sm font-medium text-foreground">{activity.title}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {activity.type}
+                    {activity.subtitle ? ` · ${activity.subtitle}` : ""}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{formatDateTimeValue(activity.timestamp)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </div>

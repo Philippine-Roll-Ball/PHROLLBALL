@@ -1,8 +1,10 @@
-﻿using Google.Cloud.Firestore;
-using Google.Cloud.Storage.V1;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using server.Data;
+using server.DTOs;
 using server.Models;
+using server.Services;
 
 namespace server.Controllers
 {
@@ -10,138 +12,261 @@ namespace server.Controllers
     [Route("api/[controller]")]
     public class GalleryController : ControllerBase
     {
+        private readonly AppDbContext _context;
+        private readonly IGalleryImageStorage _storage;
+        private readonly ICurrentUserService _currentUser;
+        private readonly ILogger<GalleryController> _logger;
 
-        private readonly FirestoreDb _firestoreDb;
-        private readonly StorageClient _storageClient;
-        private readonly string _bucketName = "prbf-895e5.firebasestorage.app";
-        public GalleryController(FirestoreDb firestoreDb, StorageClient storageClient)
+        public GalleryController(
+            AppDbContext context,
+            IGalleryImageStorage storage,
+            ICurrentUserService currentUser,
+            ILogger<GalleryController> logger)
         {
-            _firestoreDb = firestoreDb;
-            _storageClient = storageClient;
+            _context = context;
+            _storage = storage;
+            _currentUser = currentUser;
+            _logger = logger;
         }
 
-        [HttpGet("a")]
-        public async Task<IActionResult> GetGalleryImages()
+        [HttpGet]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetPublishedImages(CancellationToken cancellationToken = default)
         {
             try
             {
-                var collection = _firestoreDb.Collection("gallery_images");
-                var snapshot = await collection.GetSnapshotAsync();
-                var images = snapshot.Documents.Select(doc =>
-                {
-                    doc.TryGetValue<string>("image_url", out var imageUrl);
-                    doc.TryGetValue<string>("uploaded_by", out var uploadedBy);
-                    doc.TryGetValue<Timestamp>("uploaded_at", out var uploadedAt);
-                    doc.TryGetValue<long>("byte_size", out var byteSize);
-                    doc.TryGetValue<string>("mime_type", out var mimeType);
+                var images = await _context.GalleryImages.AsNoTracking()
+                    .Include(g => g.Category)
+                    .Where(g => g.Status == ContentStatuses.Published)
+                    .OrderBy(g => g.SortOrder)
+                    .ThenByDescending(g => g.UploadedAt)
+                    .ThenByDescending(g => g.ImageID)
+                    .ToListAsync(cancellationToken);
 
-                    return new
-                    {
-                        Id = doc.Id,
-                        ImageUrl = imageUrl ?? string.Empty,
-                        UploadedBy = uploadedBy ?? "Unknown",
-                        UploadedAt = doc.ContainsField("uploaded_at") ? uploadedAt.ToDateTime() : DateTime.MinValue,
-                        ByteSize = byteSize,
-                        MimeType = mimeType ?? "application/octet-stream"
-                    };
-                }).ToList();
-                return Ok(images);
+                return Ok(images.Select(ContentMapper.ToPublicGalleryDto).ToList());
             }
             catch (Exception ex)
             {
-                return StatusCode(500, "An error occurred while loading gallery images. " + ex.Message);
+                _logger.LogError(ex, "Failed to load public gallery images.");
+                return StatusCode(500, new { message = "Unable to load gallery images." });
             }
         }
 
-        [Authorize(Roles = "Admin")]
-        [HttpPost("upload")]
-        public async Task<IActionResult> UploadGalleryImage([FromForm] BulkGallery galleryUploadRequest)
+        /// <summary>
+        /// Legacy gallery listing route kept for compatibility with the old admin
+        /// page. It now reads the unified SQL-backed managed gallery.
+        /// </summary>
+        [HttpGet("a")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetGalleryImages(CancellationToken cancellationToken = default)
         {
-            if(galleryUploadRequest.Files == null || galleryUploadRequest.Files.Count == 0)
+            try
             {
-                return BadRequest("No file uploaded. ");
+                var images = await _context.GalleryImages.AsNoTracking()
+                    .Include(g => g.Category)
+                    .Where(g => g.Status == ContentStatuses.Published)
+                    .OrderBy(g => g.SortOrder)
+                    .ThenByDescending(g => g.UploadedAt)
+                    .ThenByDescending(g => g.ImageID)
+                    .ToListAsync(cancellationToken);
+
+                var result = images.Select(g => new
+                {
+                    id = g.ImageID.ToString(),
+                    imageId = g.ImageID,
+                    imageUrl = g.ImageUrl,
+                    title = g.Title,
+                    caption = g.Caption,
+                    altText = g.AltText,
+                    categoryName = g.Category?.Name,
+                    uploadedBy = g.UploadedBy ?? "Unknown",
+                    uploadDate = g.UploadedAt,
+                    uploadedAt = g.UploadedAt,
+                    mimeType = g.ContentType ?? "application/octet-stream",
+                    byteSize = g.ByteSize
+                }).ToList();
+
+                return Ok(result);
             }
-            var uploadResults = new List<object>();
-            var collecton = _firestoreDb.Collection("gallery_images");
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to load legacy gallery listing.");
+                return StatusCode(500, new { message = "An error occurred while loading gallery images." });
+            }
+        }
+
+        [Authorize(Roles = RoleNames.SuperAdminAuthorize)]
+        [HttpPost("upload")]
+        public async Task<IActionResult> UploadGalleryImage(
+            [FromForm] BulkGallery galleryUploadRequest,
+            CancellationToken cancellationToken = default)
+        {
+            if (galleryUploadRequest.Files == null || galleryUploadRequest.Files.Count == 0)
+            {
+                return BadRequest(new { message = "No file uploaded." });
+            }
 
             try
             {
+                string? status = null;
+                if (!string.IsNullOrWhiteSpace(galleryUploadRequest.Status))
+                {
+                    status = ContentStatuses.Normalize(galleryUploadRequest.Status);
+                    if (status == null)
+                    {
+                        return BadRequest(new { message = "Invalid gallery status. Allowed values are Draft, Published, and Archived." });
+                    }
+                }
+
+                var finalStatus = status ?? ContentStatuses.Published;
+                ContentOption? category = null;
+                if (galleryUploadRequest.CategoryID.HasValue)
+                {
+                    category = await _context.ContentOptions.AsNoTracking()
+                        .FirstOrDefaultAsync(
+                            o => o.OptionID == galleryUploadRequest.CategoryID.Value
+                                && o.Scope == ContentOptionScopes.GalleryCategory,
+                            cancellationToken);
+                    if (category == null)
+                    {
+                        return BadRequest(new { message = "Selected gallery category was not found." });
+                    }
+                }
+
+                var validatedFiles = new List<(IFormFile Original, ValidatedGalleryImage Validated)>();
                 foreach (var file in galleryUploadRequest.Files)
                 {
                     if (file.Length == 0) continue;
 
-                    string fileExtension = Path.GetExtension(file.FileName);
-                    string uniqueFileName = $"{Guid.NewGuid()}{fileExtension}";
-                    string storagePath = $"gallery/{uniqueFileName}";
-
-                    using var stream = file.OpenReadStream();
-                    await _storageClient.UploadObjectAsync(
-                        bucket: _bucketName,
-                        objectName: storagePath,
-                        contentType: file.ContentType,
-                        source: stream
-                        );
-                    string encodedName = Uri.EscapeDataString(storagePath);
-                    string publicUrl = $"https://firebasestorage.googleapis.com/v0/b/{_bucketName}/o/{encodedName}?alt=media";
-
-                    var docData = new Dictionary<string, object>
+                    var (validated, error) = await GalleryImageValidator.ValidateAsync(file, cancellationToken);
+                    if (validated == null)
                     {
-                        { "image_url", publicUrl},
-                        { "storage_path", storagePath },
-                        { "uploaded_by", galleryUploadRequest.UploadedBy ?? "guest" },
-                        { "uploaded_at", Timestamp.GetCurrentTimestamp() },
-                        { "byte_size", file.Length },
-                        { "mime_type", file.ContentType }
+                        return BadRequest(new { message = error });
+                    }
+
+                    validatedFiles.Add((file, validated));
+                }
+
+                if (validatedFiles.Count == 0)
+                {
+                    return BadRequest(new { message = "No non-empty image files were uploaded." });
+                }
+
+                var now = DateTime.UtcNow;
+                var uploadResults = new List<object>();
+                var images = new List<GalleryImage>();
+                foreach (var (original, validated) in validatedFiles)
+                {
+                    var storagePath = $"gallery/{now:yyyy}/{Guid.NewGuid():N}{validated.Extension}";
+                    await using var stream = new MemoryStream(validated.Content, writable: false);
+                    var imageUrl = await _storage.UploadAsync(storagePath, stream, validated.ContentType, cancellationToken);
+                    var title = Path.GetFileNameWithoutExtension(validated.OriginalFileName);
+                    if (string.IsNullOrWhiteSpace(title))
+                    {
+                        title = "Gallery image";
+                    }
+
+                    var image = new GalleryImage
+                    {
+                        Title = title.Length > 200 ? title[..200] : title,
+                        AltText = title.Length > 250 ? title[..250] : title,
+                        ImageUrl = imageUrl,
+                        StoragePath = storagePath,
+                        ContentType = validated.ContentType,
+                        ByteSize = validated.ByteSize,
+                        CategoryID = category?.OptionID,
+                        Status = finalStatus,
+                        PublishedAt = finalStatus == ContentStatuses.Published ? now : null,
+                        UploadedBy = _currentUser.Email ?? galleryUploadRequest.UploadedBy ?? "admin",
+                        UploadedAt = now,
+                        UpdatedAt = now
                     };
 
-                    var docRef = await collecton.AddAsync(docData);
+                    images.Add(image);
+                }
 
+                await _context.GalleryImages.AddRangeAsync(images, cancellationToken);
+                await _context.SaveChangesAsync(cancellationToken);
+
+                foreach (var image in images)
+                {
                     uploadResults.Add(new
                     {
-                        OriginalFileName = file.FileName,
-                        DocumentId = docRef.Id,
-                        Url = publicUrl
+                        OriginalFileName = image.Title,
+                        ImageId = image.ImageID,
+                        Url = image.ImageUrl
                     });
                 }
+
                 return Ok(new
                 {
-                    Message = $"Successfully Uploaded {uploadResults.Count} image(s)",
-                    Results = uploadResults
+                    message = $"Successfully uploaded {images.Count} image(s)",
+                    results = uploadResults
                 });
-
             }
-
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogError(ex, "Gallery storage is not configured.");
+                return StatusCode(500, new { message = "Gallery storage is not configured on the server." });
+            }
             catch (Exception ex)
             {
-                return StatusCode(500, "An error occured while uploading the image. " + ex.Message);
+                _logger.LogError(ex, "Failed to upload gallery images.");
+                return StatusCode(500, new { message = "An error occurred while uploading the images." });
             }
-                
         }
 
-        // this endpoint will handle bulk deletion of gallery images
-        //. The request body will contain a list of document ids to be deleted.
-        /// <summary>
-        /// The endpoint will delete the corresponding documents from Firestore and the associated images from Cloud Storage.
-        /// </summary>
-        /// <returns></returns>
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = RoleNames.SuperAdminAuthorize)]
         [HttpPost("delete-bulk")]
-        public async Task<IActionResult> DeleteGalleryImages([FromBody] List<string> documentIds)
+        public async Task<IActionResult> DeleteGalleryImages(
+            [FromBody] List<string> documentIds,
+            CancellationToken cancellationToken = default)
         {
-            // delete both in Firestore
-            var collection = _firestoreDb.Collection("gallery_images");
-            foreach(var docId in documentIds)
+            try
             {
-                var docRef = collection.Document(docId);
-                var snapshot = await docRef.GetSnapshotAsync();
-                if(snapshot.Exists)
+                var ids = new List<int>();
+                foreach (var rawId in documentIds ?? new List<string>())
                 {
-                    string storagePath = snapshot.GetValue<string>("storage_path");
-                    await _storageClient.DeleteObjectAsync(_bucketName, storagePath);
-                    await docRef.DeleteAsync();
+                    if (int.TryParse(rawId, out var parsedId))
+                    {
+                        ids.Add(parsedId);
+                    }
                 }
+
+                var images = await _context.GalleryImages
+                    .Where(g => ids.Contains(g.ImageID))
+                    .ToListAsync(cancellationToken);
+
+                if (images.Count == 0)
+                {
+                    return Ok(new { message = "No matching gallery images were found." });
+                }
+
+                var storagePaths = images.Where(i => !string.IsNullOrWhiteSpace(i.StoragePath))
+                    .Select(i => i.StoragePath!)
+                    .ToList();
+                _context.GalleryImages.RemoveRange(images);
+                await _context.SaveChangesAsync(cancellationToken);
+
+                foreach (var storagePath in storagePaths)
+                {
+                    try
+                    {
+                        await _storage.DeleteAsync(storagePath, cancellationToken);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Gallery blob {StoragePath} could not be removed after deleting its record.", storagePath);
+                    }
+                }
+
+                return Ok(new { message = "Selected images were deleted." });
             }
-            return Ok("Delete");
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to delete gallery images in bulk.");
+                return StatusCode(500, new { message = "An error occurred while deleting gallery images." });
+            }
         }
     }
 }

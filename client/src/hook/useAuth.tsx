@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { signOut as firebaseSignOut } from "firebase/auth";
 import { auth } from "@/config/firebase";
-import { getRoleFromToken, getUserFromToken, isTokenValid, JwtUser } from "@/lib/jwt";
+import { canonicalizeRole, getRoleFromToken, getUserFromToken, isTokenValid, JwtUser } from "@/lib/jwt";
 
 export type AuthContextType = {
   isAuthenticated: boolean;
@@ -46,7 +46,7 @@ function readSession(): AuthSession {
     }
 
     const storedRole = localStorage.getItem("userRole");
-    const role = user.role ?? storedRole;
+    const role = user.role ?? canonicalizeRole(storedRole);
     if (!role) {
       clearStoredSession();
       return EMPTY_SESSION;
@@ -89,7 +89,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setAuthSession = useCallback((token: string, userRole: string) => {
     const tokenUser = getUserFromToken(token);
-    const role = tokenUser?.role ?? getRoleFromToken(token) ?? userRole;
+    const role =
+      tokenUser?.role ?? getRoleFromToken(token) ?? canonicalizeRole(userRole) ?? userRole;
 
     try {
       localStorage.setItem("jwtToken", token);

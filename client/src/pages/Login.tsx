@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hook/useAuth";
 import { useLogin } from "@/hook/utilizeUser";
 import { authService } from "@/services/userService";
+import { getHomeRouteForRole } from "@/lib/jwt";
 import Logo from "@/assets/PRBALOGO.svg";
 
 export default function Login() {
@@ -30,11 +31,7 @@ export default function Login() {
       const data = await loginUser(email.trim(), password);
       if (data && data.customToken) {
         setAuthSession(data.customToken, data.userRole);
-        if (data.userRole === "Admin") {
-          navigate("/admin", { replace: true });
-        } else {
-          navigate("/", { replace: true });
-        }
+        navigate(getHomeRouteForRole(data.userRole), { replace: true });
       }
     } finally {
       setSubmittingProvider(null);
@@ -50,11 +47,7 @@ export default function Login() {
       const data = await loginGoogle();
       if (data && data.token) {
         setAuthSession(data.token, data.role);
-        if (data.role === "Admin") {
-          navigate("/admin", { replace: true });
-        } else {
-          navigate("/", { replace: true });
-        }
+        navigate(getHomeRouteForRole(data.role), { replace: true });
       }
     } finally {
       setSubmittingProvider(null);

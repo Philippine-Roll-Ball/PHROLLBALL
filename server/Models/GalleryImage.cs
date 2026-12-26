@@ -1,48 +1,58 @@
-﻿using Google.Cloud.Firestore;
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace server.Models
 {
-    [FirestoreData]
+    /// <summary>
+    /// SQL-backed gallery metadata. Image binaries live in Azure Blob Storage;
+    /// this record stores the public URL, blob name, and admin-managed metadata.
+    /// </summary>
     public class GalleryImage
     {
+        [Key]
+        public int ImageID { get; set; }
 
-        [FirestoreDocumentId]
-        public string Id { get; set; }
+        [Required]
+        [MaxLength(200)]
+        public string Title { get; set; } = string.Empty;
 
-        public IFormFile File { get; set; }
+        [MaxLength(500)]
+        public string? Caption { get; set; }
 
-        [FirestoreProperty("image_url")]
-        public string? ImageUrl { get; set; }
+        [Required]
+        [MaxLength(250)]
+        public string AltText { get; set; } = string.Empty;
 
-        /**
-         * StoragePath
-         * Filename
-         * UploadedBy
-         * UploadDate
-         * Width
-         * Height
-         * Tags
-        **/
-        [FirestoreProperty("storage_path")]
+        [Required]
+        [MaxLength(1000)]
+        public string ImageUrl { get; set; } = string.Empty;
+
+        [MaxLength(500)]
         public string? StoragePath { get; set; }
 
-        [FirestoreProperty("filename")]
-        public string? FileName { get; set; }
+        [MaxLength(100)]
+        public string? ContentType { get; set; }
 
-        [FirestoreProperty("uploaded_by")]
+        public long ByteSize { get; set; }
+
+        public int? CategoryID { get; set; }
+
+        [ForeignKey(nameof(CategoryID))]
+        public ContentOption? Category { get; set; }
+
+        [Required]
+        [MaxLength(20)]
+        public string Status { get; set; } = ContentStatuses.Draft;
+
+        public DateTime? PublishedAt { get; set; }
+
+        public int SortOrder { get; set; }
+
+        [MaxLength(128)]
         public string? UploadedBy { get; set; }
 
-        [FirestoreProperty("upload_date")]
-        public DateTime? UploadDate { get; set; }
+        public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
 
-        [FirestoreProperty("width")]
-        public int? Width { get; set; }
-        [FirestoreProperty("height")]
-        public int? Height { get; set; }
-
-        [FirestoreProperty("tags")]
-        public List<string>? Tags { get; set; } = new List<string>();
-
-
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     }
 }

@@ -2,12 +2,10 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 
-
 namespace server.Models
 {
     public abstract class User
     {
-
         [Key]
         [Required]
         [MaxLength(128)]
@@ -55,11 +53,10 @@ namespace server.Models
         public string? EducationalAttainment { get; set; }
 
         [MaxLength(255)]
-
         public string? ProfileImageUrl { get; set; }
-        [MaxLength(15)]
 
         [Required]
+        [MaxLength(15)]
         public string? Nationality { get; set; }
 
         [Required]
@@ -69,9 +66,8 @@ namespace server.Models
         public List<string?>? OtherSports { get; set; } = new List<string?>();
 
         [Required]
-        [MaxLength(10)]
+        [MaxLength(20)]
         public string? Role { get; set; }
-
 
         public DateTime DateRegistered { get; set; } = DateTime.UtcNow;
 
@@ -79,5 +75,19 @@ namespace server.Models
 
         [ForeignKey(nameof(TeamID))]
         public Team? TeamAssigned { get; set; }
+
+        public int? OrganizationID { get; set; }
+
+        [ForeignKey(nameof(OrganizationID))]
+        [JsonIgnore]
+        public Organization? Organization { get; set; }
+
+        [MaxLength(30)]
+        public string? PlayerNumber { get; set; }
+
+        [MaxLength(20)]
+        public string? MembershipStatus { get; set; } = "Active";
+
+        public DateTime? MembershipExpiresAt { get; set; }
     }
 }

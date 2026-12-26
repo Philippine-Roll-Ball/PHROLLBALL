@@ -1,4 +1,4 @@
-﻿
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using server.Data;
@@ -9,69 +9,131 @@ namespace server.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class TournamentController 
-        (
-            AppDbContext _context
-        ): ControllerBase
+    public class TournamentController : ControllerBase
     {
+        private readonly AppDbContext _context;
+        private readonly ILogger<TournamentController> _logger;
+
+        public TournamentController(AppDbContext context, ILogger<TournamentController> logger)
+        {
+            _context = context;
+            _logger = logger;
+        }
+
         [HttpGet("all")]
-        public async Task<IActionResult> GetTournaments() 
+        public async Task<IActionResult> GetTournaments()
         {
-            var result = await _context.Tournaments.ToListAsync();
-            if (result is null) return NotFound();
-
-            return Ok(new { result });
+            try
+            {
+                var result = await _context.Tournaments.AsNoTracking().ToListAsync();
+                return Ok(new { result });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to load tournaments.");
+                return StatusCode(500, new { Error = "An error occurred while loading tournaments." });
+            }
         }
+
+        [Authorize(Roles = "SuperAdmin,Admin")]
         [HttpPost("create")]
-        public async Task<IActionResult> CreateTournament([FromBody] Tournament request)
+        public async Task<IActionResult> CreateTournament([FromBody] CreateTournamentDto request)
         {
-            var existing = await _context.Tournaments
-                .Where(t => t.TournamentName == request.TournamentName)
-                .FirstOrDefaultAsync();
+            try
+            {
+                var tournamentName = request.TournamentName.Trim();
+                var tournamentType = request.TournamentType.Trim();
 
-            if (existing is not null) return BadRequest(new { Message = "A Tournament as already created" });
+                if (string.IsNullOrWhiteSpace(tournamentName) || string.IsNullOrWhiteSpace(tournamentType))
+                {
+                    return BadRequest(new { Message = "TournamentName and TournamentType are required." });
+                }
 
-            await _context.AddAsync(request);
-            await _context.SaveChangesAsync();
-            return Ok(new { Message = "Tournament Successfully Created" });
+                var existing = await _context.Tournaments
+                    .AnyAsync(t => t.TournamentName == tournamentName);
+
+                if (existing)
+                {
+                    return BadRequest(new { Message = "A Tournament has already been created with that name." });
+                }
+
+                var tournament = new Tournament
+                {
+                    TournamentName = tournamentName,
+                    TournamentType = tournamentType,
+                    Duration = request.Duration,
+                    Location = request.Location?.Trim(),
+                    DateCreated = DateTime.UtcNow
+                };
+
+                await _context.Tournaments.AddAsync(tournament);
+                await _context.SaveChangesAsync();
+
+                return Ok(new { Message = "Tournament Successfully Created" });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to create tournament.");
+                return StatusCode(500, new { Error = "An error occurred while creating the tournament." });
+            }
         }
+
+        [Authorize(Roles = "SuperAdmin,Admin")]
         [HttpPatch("update/{id}")]
-        public async Task<IActionResult> UpdateTournament(int id, [FromBody] Tournament request)
-        {   
-            var existing = await _context.Tournaments.FindAsync(request.TournamentID);
-            if (existing == null) return NotFound(new
+        public async Task<IActionResult> UpdateTournament(int id, [FromBody] UpdateTournamentDto request)
+        {
+            try
             {
-                Error = $"Tournament with Id {request.TournamentID} is not found... Try again later... "
-            });
-            existing.TournamentName = request.TournamentName;
-            existing.Location = request.Location;
-            existing.TournamentTeams = request.TournamentTeams;
-            existing.Duration = request.Duration;
-            existing.TournamentType = request.TournamentType;
+                var existing = await _context.Tournaments.FindAsync(id);
+                if (existing == null)
+                {
+                    return NotFound(new { Error = $"Tournament with Id {id} is not found." });
+                }
 
-            await _context.SaveChangesAsync();
-            return Ok(new
+                var tournamentName = request.TournamentName.Trim();
+                var tournamentType = request.TournamentType.Trim();
+
+                if (string.IsNullOrWhiteSpace(tournamentName) || string.IsNullOrWhiteSpace(tournamentType))
+                {
+                    return BadRequest(new { Message = "TournamentName and TournamentType are required." });
+                }
+
+                existing.TournamentName = tournamentName;
+                existing.Location = request.Location?.Trim();
+                existing.Duration = request.Duration;
+                existing.TournamentType = tournamentType;
+
+                await _context.SaveChangesAsync();
+                return Ok(new { Message = "Tournament Updated Successfully" });
+            }
+            catch (Exception ex)
             {
-                Message = "Tournament Updated Successfully"
-            });
+                _logger.LogError(ex, "Failed to update tournament {Id}.", id);
+                return StatusCode(500, new { Error = "An error occurred while updating the tournament." });
+            }
         }
+
+        [Authorize(Roles = "SuperAdmin,Admin")]
         [HttpDelete("delete/{id}")]
         public async Task<IActionResult> DeleteTournament(int id)
         {
-            var existing = await _context.Tournaments.FindAsync(id);
-            if (existing == null) return NotFound(new
+            try
             {
-                Error = "Tournament is not found, try again later..."
-            });
+                var existing = await _context.Tournaments.FindAsync(id);
+                if (existing == null)
+                {
+                    return NotFound(new { Error = "Tournament is not found." });
+                }
 
-            _context.Tournaments.Remove(existing);
-            await _context.SaveChangesAsync();
-            return Ok(new
+                _context.Tournaments.Remove(existing);
+                await _context.SaveChangesAsync();
+                return Ok(new { Message = "Tournament Deleted Successfully" });
+            }
+            catch (Exception ex)
             {
-                Message = "Tournament Deleted Successfully"
-            });
-
+                _logger.LogError(ex, "Failed to delete tournament {Id}.", id);
+                return StatusCode(500, new { Error = "An error occurred while deleting the tournament." });
+            }
         }
-        
     }
 }

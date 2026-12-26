@@ -1,14 +1,9 @@
-﻿using Microsoft.AspNetCore.Identity.Data;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.IdentityModel.Tokens.Jwt;
-using FirebaseAdmin.Auth;
-
-using server.Data; 
-using server.Models;
+using server.Data;
 using server.Services;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
-
 
 namespace server.controllers
 {
@@ -16,57 +11,68 @@ namespace server.controllers
     [Route("api/[controller]")]
     public class AuthController : ControllerBase
     {
-
         private readonly AppDbContext _context;
         private readonly AuthenticationService _authService;
-        public AuthController(AppDbContext context, AuthenticationService authService)
+        private readonly IFirebaseTokenVerifier _tokenVerifier;
+        private readonly ILogger<AuthController> _logger;
+
+        public AuthController(
+            AppDbContext context,
+            AuthenticationService authService,
+            IFirebaseTokenVerifier tokenVerifier,
+            ILogger<AuthController> logger)
         {
             _context = context;
             _authService = authService;
+            _tokenVerifier = tokenVerifier;
+            _logger = logger;
         }
 
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
         {
+            if (string.IsNullOrWhiteSpace(request.FirebaseUserToken))
+            {
+                return BadRequest(new { message = "Firebase ID token is required." });
+            }
 
-            // called from the client who successfully logged in using firebase, so this is trusted. 
-            // We just need to issue a JWT token for our own backend to recognize the user and their role.
-           
             try
             {
-                FirebaseToken decodedToken = await FirebaseAuth.DefaultInstance.VerifyIdTokenAsync(request.FirebaseUserToken);
+                var decodedToken = await _tokenVerifier.VerifyIdTokenAsync(request.FirebaseUserToken);
+                var verifiedEmail = decodedToken.Email?.Trim();
 
-                string verifiedEmail = decodedToken.Claims["email"]?.ToString();
+                if (string.IsNullOrWhiteSpace(verifiedEmail))
+                {
+                    return Unauthorized(new { message = "User not found" });
+                }
 
                 var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == verifiedEmail);
 
                 if (user == null)
                 {
-                    Console.WriteLine("User not found for email: " + verifiedEmail);
-                    return Unauthorized(new { message = "User not Found" });
-
+                    return Unauthorized(new { message = "User not found" });
                 }
 
-
-                var jwtToken = _authService.IssueJwt(user.UserID, user.Email, user.Role);
+                var jwtToken = _authService.IssueJwt(
+                    user.UserID,
+                    user.Email,
+                    user.Role,
+                    user.OrganizationID);
 
                 return Ok(new { message = "Login successful", token = jwtToken });
             }
             catch (Exception ex)
             {
-                return Unauthorized(new { message = "Invalid token", error = ex.Message });
+                _logger.LogWarning(ex, "Firebase token verification failed during login.");
+                return Unauthorized(new { message = "Invalid token" });
             }
-
         }
     }
 
     public class LoginRequestDto
     {
+        [Required]
         [JsonPropertyName("firebaseUserToken")]
         public string? FirebaseUserToken { get; set; }
     }
-
-  
-
-       
 }

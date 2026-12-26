@@ -1,19 +1,17 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace server.Controllers
 {
     [ApiController]
+    [Authorize(Roles = "SuperAdmin,Admin")]
     [Route("api/[controller]")]
     public class TestController : ControllerBase
     {
-
         [HttpGet]
         public IActionResult GetTestJson()
         {
-            Console.WriteLine("Received GET request at /api/test");
-
-            return Ok(new { Message = "What the sdlfjdslfjdslkj?!" });
-
+            return Ok(new { Message = "Test endpoint is available." });
         }
     }
 }
