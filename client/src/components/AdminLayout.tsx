@@ -19,9 +19,21 @@ const pageMeta: Record<string, { title: string; subtitle: string }> = {
     title: "Applications",
     subtitle: "Review organization and player registration applications.",
   },
+  "/admin/reports": {
+    title: "Reports",
+    subtitle: "View live PRBA aggregates and recent activity.",
+  },
+  "/admin/content": {
+    title: "Content Management",
+    subtitle: "Manage events, news, gallery, public stats, contact, and content options.",
+  },
   "/admin/generate-qr": {
     title: "Generate QR",
     subtitle: "Create secure verification QR codes for PRBA records.",
+  },
+  "/admin/events": {
+    title: "Event Registration",
+    subtitle: "Register your organization for published PRBA events.",
   },
   "/admin/gallery": {
     title: "Gallery",
