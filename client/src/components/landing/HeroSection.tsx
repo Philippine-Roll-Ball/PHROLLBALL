@@ -2,9 +2,10 @@ import { Button } from "@/components/ui/button";
 import { Play, ChevronRight, Pause } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
-import heroBg from "@/assets/hero-bg.jpg";
-import heroBg1 from "@/assets/herobg.jpg";
-import heroBg2 from "@/assets/herobg2.jpg";
+import heroBg from "@/assets/events/roll_ball_clinic_robinson.png";
+import heroBg1 from "@/assets/events/roll_ball_clinic_robinson_2.png";
+import heroBg2 from "@/assets/events/roll_ball_clinic_robinson_3.png";
+import heroBg3 from "@/assets/events/roll_ball_clinic_robinson_4.png";
 
 const YOUTUBE_URL = "https://www.youtube.com/@PhilippineRollball";
 
@@ -35,6 +36,15 @@ const slides = [
       "From grassroots to elite level competition. Represent the Philippines in international Roll Ball championships.",
     badge: "International Recognition",
     image: heroBg2,
+  },
+  {
+    title: "COMPETE",
+    subtitle: "EXCEL",
+    tagline: "CHAMPION",
+    description:
+      "From roll ball clinic to elite level competition. Represent the Philippines in international Roll Ball championships.",
+    badge: "International Recognition",
+    image: heroBg3,
   },
 ];
 
