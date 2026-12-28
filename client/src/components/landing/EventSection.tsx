@@ -5,7 +5,7 @@ import { listPublicEvents, type PublicEvent } from "@/services/publicSiteService
 import { formatEventDateRange } from "@/lib/contentDate";
 import { getApiErrorMessage } from "@/lib/apiError";
 
-const INITIAL_EVENT_COUNT = 3;
+const INITIAL_EVENT_COUNT = 5;
 
 function EventCard({ event }: { event: PublicEvent }) {
   const dateLabel = formatEventDateRange(event.startDate, event.endDate);

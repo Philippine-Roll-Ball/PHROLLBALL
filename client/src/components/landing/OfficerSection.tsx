@@ -21,6 +21,25 @@ const OFFICERS = [
     image: sison,
   },
   {
+    name: "Katy Cheene Napao",
+    role: "PRBA Secretary",
+    bio: "Description",
+    image: sison,
+  },
+
+  {
+    name: "Cloyd Peter P. Lalas",
+    role: "Board of Trustee",
+    bio: "Description",
+    image: sison,
+  },
+  {
+    name: "John Wilter Agnes",
+    role: "President, Culion RBA",
+    bio: "Description",
+    image: sison,
+  },
+  {
     name: "Jamir Vincent Hipos",
     role: "President, Coron Roll Ball Association",
     bio: "Leads the development and promotion of Roll Ball within the Coron skating community.",
