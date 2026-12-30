@@ -167,7 +167,7 @@ builder.Services.AddControllers();
 
 var app = builder.Build();
 
-app.UseSwagger();y
+app.UseSwagger();
 app.UseSwaggerUI();
 
 app.UseCors("PrbfPolicy");
