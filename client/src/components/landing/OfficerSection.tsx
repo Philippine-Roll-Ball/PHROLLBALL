@@ -52,12 +52,7 @@ const OFFICERS = [
     bio: "Handles government relations and regulatory matters.",
     image: aiza,
   },
-  {
-    name: "Clyde Arcosa",
-    role: "Head, Marketing  ",
-    bio: "Promotes the sport and handles marketing strategies for wider recognition.",
-    image: clyde,
-  },
+  
 
   {
     name: "Dr. Danilo Carandang",
