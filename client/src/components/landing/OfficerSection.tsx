@@ -1,8 +1,15 @@
 import seneres from "@/assets/officers/seneres.png";
 import tony from "@/assets/officers/tony.png";
 import sison from "@/assets/officers/sison.png";
+import katy from "@/assets/officers/katy.png"
 import hipos from "@/assets/officers/hipos2.png";
 import relucano from "@/assets/officers/relucano.png";
+import clyde from "@/assets/officers/clyde.jpg"
+import aiza from "@/assets/officers/aiza.jpg"
+import danilo from "@/assets/officers/danilo.jpg"
+import boycie from "@/assets/officers/boycie.jpg"
+import andrian from "@/assets/officers/andrian.png"
+import ricci from "@/assets/officers/ricci.jpg"
 
 import { User } from "lucide-react";
 
@@ -24,26 +31,57 @@ const OFFICERS = [
     name: "Katy Cheene Napao",
     role: "PRBA Secretary",
     bio: "Description",
-    image: sison,
+    image: katy,
   },
 
-  {
-    name: "Cloyd Peter P. Lalas",
-    role: "Board of Trustee",
-    bio: "Description",
-    image: sison,
-  },
-  {
-    name: "John Wilter Agnes",
-    role: "President, Culion RBA",
-    bio: "Description",
-    image: sison,
-  },
   {
     name: "Jamir Vincent Hipos",
     role: "President, Coron Roll Ball Association",
     bio: "Leads the development and promotion of Roll Ball within the Coron skating community.",
     image: hipos,
+  },
+  {
+    name: "Clyde Arcosa",
+    role: "Head, Marketing  ",
+    bio: "Promotes the sport and handles marketing strategies for wider recognition.",
+    image: clyde,
+  },
+   {
+    name: "Aiza D. Torreda",
+    role: "Government Relations and Regulatory Affairs",
+    bio: "Handles government relations and regulatory matters.",
+    image: aiza,
+  },
+  {
+    name: "Clyde Arcosa",
+    role: "Head, Marketing  ",
+    bio: "Promotes the sport and handles marketing strategies for wider recognition.",
+    image: clyde,
+  },
+
+  {
+    name: "Dr. Danilo Carandang",
+    role: "School Affairs",
+    bio: "Coordinates school partnerships and youth engagement programs.",
+    image: danilo,
+  },
+  {
+    name: "Boycie Zamar",
+    role: "Consultant for Grassroots Programs",
+    bio: "Builds partnerships with Local Communities.",
+    image: boycie,
+  },
+  {
+    name: "Andrian Pagsuguiron",
+    role: "Coordinator (Visayas)",
+    bio: "Represents PRBA in the Visayas region and manages local activities.",
+    image: andrian,
+  },
+  {
+    name: "Ricci Almario Paynandos",
+    role: "Coordinator (India)",
+    bio: "Strengthens international ties and manages PRBA’s presence in India.",
+    image: ricci,
   },
   {
     name: "Jayson Señeres",
