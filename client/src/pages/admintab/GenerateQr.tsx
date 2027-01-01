@@ -1,10 +1,28 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import axios from "axios";
-import { CheckCircle2, Download, Eye, Layers, Loader2, QrCode as QrIcon, Save, X } from "lucide-react";
+import {
+  CheckCircle2,
+  Download,
+  Eye,
+  FileSpreadsheet,
+  Layers,
+  Loader2,
+  QrCode as QrIcon,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
 import JSZip from "jszip";
 import { useAuth } from "@/hook/useAuth";
 import { apiClient } from "@/services/apiClient";
 import { getApiErrorMessage } from "@/lib/apiError";
+import { readSpreadsheetTable } from "@/lib/spreadsheet";
+import {
+  CERTIFICATE_MAX_RECIPIENTS,
+  buildCertificateRecipientTemplate,
+  extractCertificateRecipients,
+  type CertificateRecipientEntry,
+} from "@/lib/certificateRecipients";
 import {
   QR_ENTITY_TYPES,
   getQrEntityType,
@@ -168,7 +186,24 @@ export function GenerateQR() {
   const [isBulkRegistering, setIsBulkRegistering] = useState(false);
   const [isZipping, setIsZipping] = useState(false);
 
+  // Certificate bulk spreadsheet import
+  const spreadsheetInputRef = useRef<HTMLInputElement>(null);
+  const [spreadsheetFileName, setSpreadsheetFileName] = useState<string | null>(null);
+  const [spreadsheetEntries, setSpreadsheetEntries] = useState<CertificateRecipientEntry[]>([]);
+  const [spreadsheetErrors, setSpreadsheetErrors] = useState<string[]>([]);
+  const [isParsingSpreadsheet, setIsParsingSpreadsheet] = useState(false);
+
+  const hasSpreadsheetRecipients = bulkEntity === "certificate" && spreadsheetEntries.length > 0;
+
   const generateBulkIds = (): string[] => {
+    if (hasSpreadsheetRecipients) {
+      return spreadsheetEntries.map(
+        (entry, index) =>
+          entry.recordId ??
+          pattern.replace("{n}", String(rangeStart + index).padStart(padLength, "0"))
+      );
+    }
+
     const ids: string[] = [];
     for (let n = rangeStart; n <= rangeEnd; n++) {
       const padded = String(n).padStart(padLength, "0");
@@ -181,6 +216,15 @@ export function GenerateQR() {
     setPreviewUrl(null);
     setIsRegistered(false);
     setSecurityToken("");
+  };
+
+  const resetSpreadsheetState = () => {
+    setSpreadsheetFileName(null);
+    setSpreadsheetEntries([]);
+    setSpreadsheetErrors([]);
+    if (spreadsheetInputRef.current) {
+      spreadsheetInputRef.current.value = "";
+    }
   };
 
   // ---------- SINGLE MODE HANDLERS ----------
@@ -297,6 +341,7 @@ export function GenerateQR() {
     setBulkFieldErrors({});
     setBulkItems([]);
     setBulkError(null);
+    resetSpreadsheetState();
   };
 
   const handleBulkContentChange = (key: string, value: string) => {
@@ -312,10 +357,151 @@ export function GenerateQR() {
     setBulkError(null);
   };
 
+  const handleSpreadsheetUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setBulkError(null);
+    setBulkFieldErrors({});
+    setBulkItems([]);
+    setSpreadsheetErrors([]);
+    setSpreadsheetEntries([]);
+    setSpreadsheetFileName(file.name);
+    setIsParsingSpreadsheet(true);
+
+    try {
+      const table = await readSpreadsheetTable(file);
+      const result = extractCertificateRecipients(table);
+      if (!result.ok) {
+        setSpreadsheetErrors(result.errors);
+        setSpreadsheetEntries([]);
+        return;
+      }
+
+      setSpreadsheetEntries(result.entries);
+      setBulkContent((prev) => {
+        if (!("recipient" in prev)) return prev;
+        const next = { ...prev };
+        delete next.recipient;
+        return next;
+      });
+    } catch (error) {
+      setSpreadsheetErrors([
+        error instanceof Error ? error.message : "Unable to read the selected spreadsheet.",
+      ]);
+    } finally {
+      setIsParsingSpreadsheet(false);
+      if (spreadsheetInputRef.current) {
+        spreadsheetInputRef.current.value = "";
+      }
+    }
+  };
+
+  const handleClearSpreadsheet = () => {
+    resetSpreadsheetState();
+    setBulkItems([]);
+    setBulkError(null);
+    setBulkFieldErrors({});
+  };
+
+  const handleDownloadTemplate = () => {
+    const blob = buildCertificateRecipientTemplate();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "certificate-recipient-template.csv";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  };
+
   const handleBulkPreview = (event: React.FormEvent) => {
     event.preventDefault();
     setBulkError(null);
     setBulkFieldErrors({});
+
+    if (hasSpreadsheetRecipients) {
+      if (spreadsheetEntries.length > CERTIFICATE_MAX_RECIPIENTS) {
+        setBulkError(
+          `The spreadsheet contains ${spreadsheetEntries.length} recipients. The maximum is ${CERTIFICATE_MAX_RECIPIENTS} per batch.`
+        );
+        return;
+      }
+
+      const sharedValidation = validateQrContent("certificate", {
+        ...bulkContent,
+        recipient: "__spreadsheet_recipient__",
+      });
+      if (!sharedValidation.valid) {
+        setBulkFieldErrors(sharedValidation.errors);
+        setBulkError("Please correct the highlighted content fields before previewing the batch.");
+        return;
+      }
+
+      const contentByRow: QrContentValues[] = [];
+      for (const entry of spreadsheetEntries) {
+        const validation = validateQrContent("certificate", {
+          ...bulkContent,
+          recipient: entry.recipient,
+        });
+        if (!validation.valid) {
+          const message = Object.values(validation.errors)[0] ?? "Invalid recipient content.";
+          setBulkError(`Row ${entry.rowNumber} (${entry.recipient || "empty"}): ${message}`);
+          return;
+        }
+        contentByRow.push(validation.normalized);
+      }
+
+      const needsGeneratedId = spreadsheetEntries.some((entry) => !entry.recordId);
+      if (needsGeneratedId && !pattern.includes("{n}")) {
+        setBulkError("Pattern must include {n} as a placeholder, e.g. CERT-LRBFC-2026-{n}");
+        return;
+      }
+      if (
+        needsGeneratedId &&
+        (!Number.isFinite(rangeStart) || !Number.isFinite(padLength) || padLength < 1)
+      ) {
+        setBulkError("Please enter a valid start number and zero-pad length for the record ID pattern.");
+        return;
+      }
+
+      const ids = generateBulkIds().map((id) => id.trim());
+      const seenIds = new Map<string, number>();
+      for (let index = 0; index < ids.length; index++) {
+        const id = ids[index];
+        const rowNumber = spreadsheetEntries[index].rowNumber;
+        if (!id) {
+          setBulkError(`Row ${rowNumber}: the Record ID is empty.`);
+          return;
+        }
+        if (id.length > 200) {
+          setBulkError(`Row ${rowNumber}: the Record ID must be 200 characters or fewer.`);
+          return;
+        }
+        const key = id.toLowerCase();
+        const duplicateRow = seenIds.get(key);
+        if (duplicateRow !== undefined) {
+          setBulkError(`Duplicate Record ID "${id}" on rows ${duplicateRow} and ${rowNumber}.`);
+          return;
+        }
+        seenIds.set(key, rowNumber);
+      }
+
+      const items: QrItem[] = ids.map((id, index) => {
+        const token = generateSecureToken();
+        return {
+          id,
+          token,
+          qrUrl: buildQrImageUrl("certificate", id, token),
+          content: contentByRow[index],
+          status: "pending",
+        };
+      });
+
+      setBulkItems(items);
+      return;
+    }
 
     if (!pattern.includes("{n}")) {
       setBulkError("Pattern must include {n} as a placeholder, e.g. CERT-LRBFC-2026-{n}");
@@ -468,6 +654,16 @@ export function GenerateQR() {
   const previewContent = activeEntity.fields
     .map((field) => ({ field, value: (content[field.key] ?? "").trim() }))
     .filter((entry) => entry.value.length > 0);
+
+  const bulkFields = hasSpreadsheetRecipients
+    ? activeBulkEntity.fields.filter((field) => field.key !== "recipient")
+    : activeBulkEntity.fields;
+  const spreadsheetRangeEnd = Number.isFinite(rangeStart)
+    ? rangeStart + Math.max(0, spreadsheetEntries.length - 1)
+    : "";
+  const bulkCount = hasSpreadsheetRecipients
+    ? spreadsheetEntries.length
+    : Math.max(0, rangeEnd - rangeStart + 1);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -668,8 +864,8 @@ export function GenerateQR() {
                 Bulk Generate Verification QRs
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Generate a numbered range of QR codes at once. The verification content below is stored with every QR
-                code in the batch.
+                Generate a numbered range of QR codes at once. For certificates, upload a recipient spreadsheet to
+                generate one QR code per awardee with their name in the verification content.
               </p>
             </div>
 
@@ -691,7 +887,7 @@ export function GenerateQR() {
                   id="bulk-entity-type"
                   value={bulkEntity}
                   onChange={(event) => handleBulkEntityChange(event.target.value)}
-                  disabled={isBulkRegistering}
+                  disabled={isBulkRegistering || isParsingSpreadsheet}
                   className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {QR_ENTITY_TYPES.map((entity) => (
@@ -702,14 +898,108 @@ export function GenerateQR() {
                 </select>
               </div>
 
+              {bulkEntity === "certificate" && (
+                <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                        <FileSpreadsheet className="h-4 w-4 text-primary" aria-hidden="true" />
+                        Recipient Spreadsheet
+                        <span className="font-normal text-muted-foreground">(optional)</span>
+                      </h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Upload an <code>.xlsx</code> or <code>.csv</code> file with a{" "}
+                        <strong>Recipient / Awardee</strong> column to generate a separate QR code per row. An
+                        optional <strong>Record ID</strong> column sets each QR&apos;s record ID; otherwise IDs are
+                        generated from the pattern below.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleDownloadTemplate}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      CSV Template
+                    </button>
+                  </div>
+
+                  <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <label htmlFor="certificate-recipient-spreadsheet" className="sr-only">
+                      Recipient spreadsheet
+                    </label>
+                    <input
+                      ref={spreadsheetInputRef}
+                      id="certificate-recipient-spreadsheet"
+                      type="file"
+                      accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                      onChange={(event) => void handleSpreadsheetUpload(event)}
+                      disabled={isBulkRegistering || isParsingSpreadsheet}
+                      className="block w-full cursor-pointer rounded-lg border border-input bg-background p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-secondary-foreground hover:file:bg-secondary/80 disabled:opacity-60"
+                    />
+                    {(spreadsheetFileName || spreadsheetEntries.length > 0) && (
+                      <button
+                        type="button"
+                        onClick={handleClearSpreadsheet}
+                        disabled={isBulkRegistering || isParsingSpreadsheet}
+                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Clear
+                      </button>
+                    )}
+                  </div>
+
+                  {isParsingSpreadsheet && (
+                    <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground" role="status">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      Reading spreadsheet...
+                    </p>
+                  )}
+
+                  {spreadsheetErrors.length > 0 && (
+                    <div
+                      role="alert"
+                      className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700"
+                    >
+                      <p className="font-semibold">Could not import the spreadsheet:</p>
+                      <ul className="mt-1 list-disc space-y-1 pl-4">
+                        {spreadsheetErrors.map((message, index) => (
+                          <li key={index}>{message}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {spreadsheetEntries.length > 0 && (
+                    <div className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-xs text-green-800">
+                      <p className="font-medium">
+                        Loaded {spreadsheetEntries.length} recipient
+                        {spreadsheetEntries.length === 1 ? "" : "s"} from {spreadsheetFileName ?? "spreadsheet"}.
+                      </p>
+                      <p className="mt-1 break-words text-green-700">
+                        Sample: {spreadsheetEntries
+                          .slice(0, 3)
+                          .map((entry) => entry.recipient)
+                          .join(", ")}
+                        {spreadsheetEntries.length > 3
+                          ? `, and ${spreadsheetEntries.length - 3} more`
+                          : ""}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <fieldset className="rounded-xl border border-border p-4">
                 <legend className="px-1 text-sm font-semibold text-foreground">Shared Verification Content</legend>
                 <p className="mb-4 text-xs text-muted-foreground">
-                  These content details apply to every QR code in this batch. For unique recipients, generate each
-                  document individually or use a separate batch per recipient.
+                  {hasSpreadsheetRecipients
+                    ? "Recipient / Awardee is provided by each spreadsheet row. Date Issued and Subject / Title below apply to every QR code in this batch."
+                    : "These content details apply to every QR code in this batch. For unique recipients, upload a recipient spreadsheet above or use a separate batch per recipient."}
                 </p>
                 <ContentFieldInputs
-                  fields={activeBulkEntity.fields}
+                  fields={bulkFields}
                   values={bulkContent}
                   errors={bulkFieldErrors}
                   onChange={handleBulkContentChange}
@@ -720,18 +1010,28 @@ export function GenerateQR() {
 
               <div>
                 <label htmlFor="bulk-id-pattern" className="mb-1 block text-sm font-medium">
-                  ID Pattern
+                  {hasSpreadsheetRecipients ? "Record ID Pattern" : "ID Pattern"}
                 </label>
                 <input
                   id="bulk-id-pattern"
                   type="text"
-                  required
+                  required={
+                    !hasSpreadsheetRecipients ||
+                    spreadsheetEntries.some((entry) => !entry.recordId)
+                  }
                   value={pattern}
-                  onChange={(event) => setPattern(event.target.value)}
+                  onChange={(event) => {
+                    setPattern(event.target.value);
+                    setBulkItems([]);
+                    setBulkError(null);
+                  }}
                   className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   placeholder={`${activeBulkEntity.label.toUpperCase()}-{n}`}
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
+                  {hasSpreadsheetRecipients
+                    ? "Used only for spreadsheet rows without a Record ID. "
+                    : ""}
                   Use <code>{"{n}"}</code> as the placeholder for the running number.
                 </p>
               </div>
@@ -745,7 +1045,11 @@ export function GenerateQR() {
                     id="bulk-range-start"
                     type="number"
                     value={rangeStart}
-                    onChange={(event) => setRangeStart(Number(event.target.value))}
+                    onChange={(event) => {
+                      setRangeStart(Number(event.target.value));
+                      setBulkItems([]);
+                      setBulkError(null);
+                    }}
                     className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
@@ -756,9 +1060,14 @@ export function GenerateQR() {
                   <input
                     id="bulk-range-end"
                     type="number"
-                    value={rangeEnd}
-                    onChange={(event) => setRangeEnd(Number(event.target.value))}
-                    className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    value={hasSpreadsheetRecipients ? spreadsheetRangeEnd : rangeEnd}
+                    disabled={hasSpreadsheetRecipients}
+                    onChange={(event) => {
+                      setRangeEnd(Number(event.target.value));
+                      setBulkItems([]);
+                      setBulkError(null);
+                    }}
+                    className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                   />
                 </div>
                 <div>
@@ -771,16 +1080,44 @@ export function GenerateQR() {
                     min={1}
                     max={6}
                     value={padLength}
-                    onChange={(event) => setPadLength(Number(event.target.value))}
+                    onChange={(event) => {
+                      setPadLength(Number(event.target.value));
+                      setBulkItems([]);
+                      setBulkError(null);
+                    }}
                     className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
               </div>
 
               <p className="text-xs text-muted-foreground">
-                Will generate <strong>{Math.max(0, rangeEnd - rangeStart + 1)}</strong> QR codes, from{" "}
-                <code>{pattern.replace("{n}", String(rangeStart).padStart(padLength, "0"))}</code> to{" "}
-                <code>{pattern.replace("{n}", String(rangeEnd).padStart(padLength, "0"))}</code>.
+                {hasSpreadsheetRecipients ? (
+                  <>
+                    Will generate <strong>{spreadsheetEntries.length}</strong> QR code
+                    {spreadsheetEntries.length === 1 ? "" : "s"} from{" "}
+                    <strong>{spreadsheetFileName ?? "the uploaded spreadsheet"}</strong>
+                    {spreadsheetEntries.some((entry) => !entry.recordId) ? (
+                      <>
+                        , using the Record ID pattern starting at{" "}
+                        <code>
+                          {pattern.replace(
+                            "{n}",
+                            String(rangeStart).padStart(padLength, "0")
+                          )}
+                        </code>{" "}
+                        for rows without a Record ID.
+                      </>
+                    ) : (
+                      <> using the Record IDs from the spreadsheet.</>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    Will generate <strong>{bulkCount}</strong> QR codes, from{" "}
+                    <code>{pattern.replace("{n}", String(rangeStart).padStart(padLength, "0"))}</code> to{" "}
+                    <code>{pattern.replace("{n}", String(rangeEnd).padStart(padLength, "0"))}</code>.
+                  </>
+                )}
               </p>
 
               <button
@@ -869,6 +1206,14 @@ export function GenerateQR() {
                       }`}
                       loading="lazy"
                     />
+                    {item.content.recipient && (
+                      <p
+                        className="break-words text-[10px] font-medium leading-tight text-foreground"
+                        title={item.content.recipient}
+                      >
+                        {item.content.recipient}
+                      </p>
+                    )}
                     <p className="break-all text-[10px] leading-tight text-muted-foreground">{item.id}</p>
                     {item.status === "registering" && <p className="text-[10px] text-primary">Saving...</p>}
                     {item.status === "error" && (
